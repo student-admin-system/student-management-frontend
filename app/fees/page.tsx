@@ -109,6 +109,8 @@ export default function FeesPage() {
       });
 
       setSuccess(`تم حفظ وتحديد مصروفات شهر ${month} بنجاح`);
+      setSubscriptionFee('');
+      setPerLessonFee('');
       fetchFees();
     } catch (err: any) {
       setError(err?.message || 'تعذر حفظ المصروفات');

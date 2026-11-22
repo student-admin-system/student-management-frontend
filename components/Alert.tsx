@@ -1,4 +1,6 @@
-import React from 'react';
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle, Info, XCircle } from 'lucide-react';
 
 interface AlertProps {
@@ -7,6 +9,8 @@ interface AlertProps {
   message: string;
   onClose?: () => void;
   className?: string;
+  autoDismiss?: boolean;
+  duration?: number;
 }
 
 export function Alert({
@@ -15,7 +19,34 @@ export function Alert({
   message,
   onClose,
   className = '',
+  autoDismiss = true,
+  duration = 5000,
 }: AlertProps) {
+  const [visible, setVisible] = useState(true);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    setVisible(true);
+    if (!autoDismiss) return;
+
+    const timer = setTimeout(() => {
+      setVisible(false);
+      onCloseRef.current?.();
+    }, duration);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [message, type, autoDismiss, duration]);
+
+  if (!visible) return null;
+
+  const handleClose = () => {
+    setVisible(false);
+    onCloseRef.current?.();
+  };
+
   const styles = {
     success: 'bg-green-50 border-green-200 text-green-800',
     error: 'bg-red-50 border-red-200 text-red-800',
@@ -40,16 +71,14 @@ export function Alert({
         {title && <h4 className="font-semibold mb-1 text-base">{title}</h4>}
         <div className="whitespace-pre-line">{message}</div>
       </div>
-      {onClose && (
-        <button
-          onClick={onClose}
-          type="button"
-          className="text-gray-400 hover:text-gray-700 p-1 rounded-lg text-xs"
-          aria-label="إغلاق"
-        >
-          ✕
-        </button>
-      )}
+      <button
+        onClick={handleClose}
+        type="button"
+        className="text-gray-400 hover:text-gray-700 p-1 rounded-lg text-xs cursor-pointer"
+        aria-label="إغلاق"
+      >
+        ✕
+      </button>
     </div>
   );
 }

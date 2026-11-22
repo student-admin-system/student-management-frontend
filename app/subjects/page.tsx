@@ -102,6 +102,7 @@ export default function SubjectsPage() {
       await api.patch(`/subjects/${editSubject.id}`, { name: editSubjectName.trim() });
       setSuccess('تم تحديث اسم المادة بنجاح');
       setEditSubject(null);
+      setEditSubjectName('');
       fetchSubjects();
     } catch (err: any) {
       setError(err?.message || 'تعذر تعديل المادة');
@@ -145,6 +146,7 @@ export default function SubjectsPage() {
       setSuccess('تمت إضافة المستوى بنجاح');
       setIsAddLevelOpen(false);
       setLevelName('');
+      setTargetSubjectId('');
       fetchSubjects();
     } catch (err: any) {
       setError(err?.message || 'تعذر إضافة المستوى');
@@ -163,6 +165,7 @@ export default function SubjectsPage() {
       await api.patch(`/subjects/levels/${editLevel.id}`, { name: editLevelName.trim() });
       setSuccess('تم تحديث اسم المستوى بنجاح');
       setEditLevel(null);
+      setEditLevelName('');
       fetchSubjects();
     } catch (err: any) {
       setError(err?.message || 'تعذر تعديل المستوى');
@@ -449,7 +452,10 @@ export default function SubjectsPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setEditSubject(null)}
+                  onClick={() => {
+                    setEditSubject(null);
+                    setEditSubjectName('');
+                  }}
                   className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء
@@ -503,7 +509,11 @@ export default function SubjectsPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddLevelOpen(false)}
+                  onClick={() => {
+                    setIsAddLevelOpen(false);
+                    setLevelName('');
+                    setTargetSubjectId('');
+                  }}
                   className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء
@@ -540,7 +550,10 @@ export default function SubjectsPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setEditLevel(null)}
+                  onClick={() => {
+                    setEditLevel(null);
+                    setEditLevelName('');
+                  }}
                   className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء

@@ -8,10 +8,10 @@ import { api } from '@/lib/api';
 import { Student, PaginatedResult, Subject, Level, StudentStatus } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
+import { Alert } from '@/components/Alert';
 import {
   Search,
   UserPlus,
-  Phone,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -345,12 +345,7 @@ export default function StudentsPage() {
       </div>
 
       {/* Error Alert */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-2xl text-sm flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* Students Data Table Card */}
       <div className="bg-white rounded-3xl border border-gray-200/80 shadow-xs overflow-hidden">
@@ -361,7 +356,6 @@ export default function StudentsPage() {
                 <th className="py-3.5 px-4 w-24">رقم القيد</th>
                 <th className="py-3.5 px-4">اسم الطالب</th>
                 <th className="py-3.5 px-4">المادة والمستوى</th>
-                <th className="py-3.5 px-4">أرقام الاتصال</th>
                 <th className="py-3.5 px-4">الموقف المالي</th>
                 <th className="py-3.5 px-4">الحالة</th>
                 <th className="py-3.5 px-4 text-center w-36">إجراءات</th>
@@ -370,7 +364,7 @@ export default function StudentsPage() {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-gray-400">
+                  <td colSpan={6} className="py-16 text-center text-gray-400">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
                       <span className="text-sm font-semibold text-gray-500">
@@ -381,7 +375,7 @@ export default function StudentsPage() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-gray-500">
+                  <td colSpan={6} className="py-16 text-center text-gray-500">
                     <div className="flex flex-col items-center justify-center gap-3 max-w-sm mx-auto">
                       <div className="w-12 h-12 bg-gray-100 text-gray-400 rounded-2xl flex items-center justify-center">
                         <Users className="w-6 h-6" />
@@ -450,27 +444,6 @@ export default function StudentsPage() {
                         ) : (
                           <span className="text-gray-400 text-xs">غير محدد</span>
                         )}
-                      </td>
-
-                      {/* Contact Phones */}
-                      <td className="py-3.5 px-4 text-xs font-mono">
-                        <div className="space-y-1">
-                          {student.guardianPhone && (
-                            <div className="flex items-center gap-1 text-gray-700 direction-ltr text-right">
-                              <span className="text-[10px] text-gray-400 font-sans">ولي أمر:</span>
-                              <span className="font-semibold">{student.guardianPhone}</span>
-                            </div>
-                          )}
-                          {student.studentPhone && (
-                            <div className="flex items-center gap-1 text-gray-500 direction-ltr text-right">
-                              <span className="text-[10px] text-gray-400 font-sans">الطالب:</span>
-                              <span>{student.studentPhone}</span>
-                            </div>
-                          )}
-                          {!student.guardianPhone && !student.studentPhone && (
-                            <span className="text-gray-400 text-xs font-sans">لا توجد أرقام</span>
-                          )}
-                        </div>
                       </td>
 
                       {/* Financial Balance */}

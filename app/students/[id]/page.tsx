@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
@@ -40,6 +40,7 @@ function StudentDetailContent() {
   useProtected();
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const studentId = params?.id as string;
 
   const [student, setStudent] = useState<Student | null>(null);
@@ -47,6 +48,12 @@ function StudentDetailContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('created') === 'true') {
+      setSuccess('تم تسجيل الطالب بنجاح');
+    }
+  }, [searchParams]);
 
   // Edit info modal state
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -163,6 +170,8 @@ function StudentDetailContent() {
       });
       setSuccess('تم تحديث المستوى الدراسي للطالب بنجاح');
       setIsCombinationOpen(false);
+      setNewLevelId('');
+      setCombinationEffectiveMonth('');
       fetchStudent();
     } catch (err: any) {
       setError(err?.message || 'تعذر تغيير المستوى الدراسي');
@@ -1010,7 +1019,11 @@ function StudentDetailContent() {
               <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setIsCombinationOpen(false)}
+                  onClick={() => {
+                    setIsCombinationOpen(false);
+                    setNewLevelId('');
+                    setCombinationEffectiveMonth('');
+                  }}
                   className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 cursor-pointer"
                 >
                   إلغاء

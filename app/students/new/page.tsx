@@ -88,7 +88,15 @@ export default function NewStudentPage() {
       };
 
       const result = await api.post<any>('/students', payload);
-      router.push(`/students/${result.id || result.student?.id}`);
+      setFullName('');
+      setStudentPhone('');
+      setGuardianName('');
+      setGuardianPhone('');
+      setSchool('');
+      setNotes('');
+      setDuplicateWarning(null);
+      setShowNoPhoneWarning(false);
+      router.push(`/students/${result.id || result.student?.id}?created=true`);
     } catch (err: any) {
       if (err.data?.duplicates && err.data?.duplicates.length > 0) {
         setDuplicateWarning(err.data.duplicates);

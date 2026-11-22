@@ -184,7 +184,11 @@ function PaymentsContent() {
       });
 
       setSuccess(`تم تسجيل دفعة بقيمة ${formatEGP(selectedTotal)} بنجاح`);
-      loadStudentData(selectedStudent.id);
+      setSelectedStudent(null);
+      setUnpaidCharges([]);
+      setSelectedChargeIds(new Set());
+      setSearchQuery('');
+      setSearchResults([]);
     } catch (err: any) {
       setError(err?.message || 'تعذر تسجيل الدفعة');
     } finally {
@@ -221,7 +225,12 @@ function PaymentsContent() {
 
       const amount = res.charge?.amount || subFee?.subscriptionFee || '';
       setSuccess(`تم سداد وتفعيل الاشتراك الشهري لشهر (${subMonth}) بنجاح بقيمة ${formatEGP(amount)}`);
-      loadStudentData(selectedStudent.id);
+      setSelectedStudent(null);
+      setUnpaidCharges([]);
+      setSelectedChargeIds(new Set());
+      setSearchQuery('');
+      setSearchResults([]);
+      setSubFee(null);
     } catch (err: any) {
       setError(err?.message || 'تعذر تسجيل سداد الاشتراك الشهري');
     } finally {

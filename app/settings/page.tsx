@@ -130,6 +130,7 @@ export default function SettingsPage() {
       await refreshUser();
       setSuccess(`تم تحديث الاسم إلى (${editNameVal.trim()}) بنجاح`);
       setEditNameTargetUser(null);
+      setEditNameVal('');
       loadData();
     } catch (err: any) {
       setError(err?.message || 'تعذر تعديل الاسم');
@@ -600,7 +601,10 @@ export default function SettingsPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setEditNameTargetUser(null)}
+                  onClick={() => {
+                    setEditNameTargetUser(null);
+                    setEditNameVal('');
+                  }}
                   className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء

@@ -75,6 +75,15 @@ export default function AttendancePage() {
   const [voidAttendanceId, setVoidAttendanceId] = useState<string | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
 
+  // Auto-dismiss attendance feedback banner after 5 seconds (5000ms)
+  useEffect(() => {
+    if (!latestResult) return;
+    const timer = setTimeout(() => {
+      setLatestResult(null);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [latestResult]);
+
   // Load levels
   useEffect(() => {
     async function init() {
@@ -295,7 +304,7 @@ export default function AttendancePage() {
             )}
           </div>
           <p className="text-sm text-gray-500 mt-1">
-            حدد التاريخ والمستوى الدراسي، ثم ابحث بالاسم أو الرقم لتسجيل حضور وسداد الطلاب فوراً (SRS v2.0)
+            حدد التاريخ والمستوى الدراسي، ثم ابحث بالاسم أو الرقم لتسجيل حضور وسداد الطلاب فوراً
           </p>
         </div>
 

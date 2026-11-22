@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { formatEGP } from '@/lib/format';
+import { Alert } from '@/components/Alert';
 import {
   CalendarCheck,
   AlertCircle,
@@ -95,10 +96,12 @@ export default function DashboardPage() {
             className="flex items-center gap-2 bg-blue-800/80 hover:bg-blue-800 text-white font-bold px-5 py-3 rounded-2xl border border-white/20 transition-all text-sm"
           >
             <CreditCard className="w-5 h-5" />
-            <span>تسجيل دفعة</span>
+            <span>تسجيل مدفوعات</span>
           </Link>
         </div>
       </div>
+
+      {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* KPI Cards */}
       {loading ? (
@@ -109,10 +112,6 @@ export default function DashboardPage() {
               className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs animate-pulse h-32"
             ></div>
           ))}
-        </div>
-      ) : error ? (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-2xl text-sm">
-          {error}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
