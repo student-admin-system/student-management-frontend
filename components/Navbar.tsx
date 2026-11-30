@@ -290,13 +290,6 @@ export function Navbar() {
                           <span>الملخص المالي الشهري</span>
                         </Link>
 
-                        <Link
-                          href="/reports/unconfirmed"
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 font-medium transition-colors"
-                        >
-                          <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                          <span>الاشتراكات غير المؤكدة</span>
-                        </Link>
                       </>
                     )}
                   </div>
@@ -500,11 +493,6 @@ export function Navbar() {
                 <Link href="/reports/financial" className={navLinkClass('/reports/financial')}>
                   <span className="w-2 h-2 rounded-full bg-indigo-500 ml-1"></span>
                   <span>الملخص المالي الشهري</span>
-                </Link>
-
-                <Link href="/reports/unconfirmed" className={navLinkClass('/reports/unconfirmed')}>
-                  <span className="w-2 h-2 rounded-full bg-amber-500 ml-1"></span>
-                  <span>الاشتراكات غير المؤكدة</span>
                 </Link>
 
                 <div className="pt-2"></div>

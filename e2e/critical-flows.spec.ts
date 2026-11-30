@@ -49,6 +49,10 @@ test.describe('Critical User Flows E2E', () => {
     await page.fill('input[placeholder="مثال: 01012345678"]', testPhone);
     await page.fill('input[placeholder="مثال: 01098765432"]', '01112345678');
 
+    // Subject and level must be selected explicitly
+    await page.locator('select').first().selectOption({ index: 1 });
+    await page.locator('select').nth(1).selectOption({ index: 1 });
+
     // Submit form with exact button text
     await page.click('button:has-text("حفظ وتسجيل الطالب")');
 
@@ -65,9 +69,15 @@ test.describe('Critical User Flows E2E', () => {
     await page.goto('/attendance');
     await expect(page.getByRole('heading', { name: 'تسجيل الحضور اليومي' })).toBeVisible();
 
-    // Verify presence of date and level selectors and search
+    // Verify presence of date, subject and level selectors
     await expect(page.locator('input[type="date"]')).toBeVisible();
-    await expect(page.locator('select')).toBeVisible();
+    await expect(page.locator('select')).toHaveCount(2);
+
+    // Search stays disabled until both subject and level are selected
+    const searchInput = page.locator('input[placeholder*="البحث"]');
+    await expect(searchInput).toBeDisabled();
+    await page.locator('select').first().selectOption({ index: 1 });
+    await page.locator('select').nth(1).selectOption({ index: 1 });
     await expect(page.locator('input[placeholder*="ابحث برقم الطالب"]')).toBeVisible();
   });
 

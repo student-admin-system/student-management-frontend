@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
+import { getArabicErrorMessage } from '@/lib/errors';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import {
   CalendarCheck,
-  AlertCircle,
   CreditCard,
   Banknote,
   UserPlus,
@@ -24,7 +24,6 @@ interface DashboardStats {
   activeStudentsCount?: number;
   todayAttendanceCount?: number;
   attendanceTodayCount?: number;
-  unconfirmedBillingCount?: number;
   totalOutstandingBalance?: string | number;
   totalOutstanding?: string | number;
   todayCollectionsAmount?: string | number;
@@ -48,7 +47,7 @@ export default function DashboardPage() {
         const data = await api.get<DashboardStats>('/dashboard');
         setStats(data);
       } catch (err: any) {
-        setError(err?.message || 'تعذر تحميل بيانات لوحة التحكم');
+        setError(getArabicErrorMessage(err, 'تعذر تحميل بيانات لوحة التحكم'));
       } finally {
         setLoading(false);
       }
@@ -68,7 +67,7 @@ export default function DashboardPage() {
   const displayName = isAdmin ? (stats?.businessName || user.name) : user.name;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
+    <div className="space-y-8 animate-in fade-in duration-300 overflow-x-hidden">
       {/* Welcome header */}
       <div className="bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-500/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
@@ -114,7 +113,7 @@ export default function DashboardPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Active Students */}
           <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
@@ -192,35 +191,6 @@ export default function DashboardPage() {
               </Link>
             </div>
           </div>
-
-          {/* Admin only: Unconfirmed Billing Count */}
-          {isAdmin && (
-            <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs hover:shadow-md transition-shadow">
-              <div className="flex items-center justify-between">
-                <span className="text-gray-500 font-medium text-sm">
-                  اشتراكات غير مؤكدة
-                </span>
-                <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl">
-                  <AlertCircle className="w-6 h-6" />
-                </div>
-              </div>
-              <div className="mt-4 flex items-baseline justify-between">
-                <div>
-                  <span className="text-3xl font-extrabold text-gray-900">
-                    {stats?.unconfirmedBillingCount ?? 0}
-                  </span>
-                  <span className="text-xs text-gray-500 mr-1.5">طالب</span>
-                </div>
-                <Link
-                  href="/reports/unconfirmed"
-                  className="text-xs text-amber-600 hover:text-amber-700 font-bold flex items-center gap-0.5"
-                >
-                  <span>عرض الكشف</span>
-                  <ArrowUpLeft className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
-          )}
 
           {/* Admin only: Total Outstanding */}
           {isAdmin && (

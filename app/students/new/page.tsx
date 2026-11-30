@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
-import { Level } from '@/lib/types';
+import { getArabicErrorMessage } from '@/lib/errors';
+import { Level, Subject } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
-import { ArrowRight, UserPlus, AlertTriangle } from 'lucide-react';
+import { ArrowRight, UserPlus, AlertTriangle, RotateCcw } from 'lucide-react';
 
 export default function NewStudentPage() {
   useProtected();
@@ -20,6 +21,7 @@ export default function NewStudentPage() {
   useEffect(() => {
     setEnrollmentDate(new Date().toISOString().split('T')[0]);
   }, []);
+  const [subjectId, setSubjectId] = useState('');
   const [levelId, setLevelId] = useState('');
   const [studentPhone, setStudentPhone] = useState('');
   const [guardianName, setGuardianName] = useState('');
@@ -27,6 +29,7 @@ export default function NewStudentPage() {
   const [school, setSchool] = useState('');
   const [notes, setNotes] = useState('');
 
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [levels, setLevels] = useState<Level[]>([]);
   const [isLoadingLevels, setIsLoadingLevels] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -37,37 +40,60 @@ export default function NewStudentPage() {
   const [duplicateWarning, setDuplicateWarning] = useState<string[] | null>(null);
 
   useEffect(() => {
-    async function loadLevels() {
+    async function loadSubjectsAndLevels() {
       try {
         setIsLoadingLevels(true);
-        const data = await api.get<Level[]>('/subjects/levels');
-        setLevels(data || []);
-        if (data && data.length > 0) {
-          setLevelId(data[0].id);
-        }
-      } catch (err: any) {
-        // Fallback: list subjects and flatten their levels
+        const data = await api.get<Subject[]>('/subjects');
+        const subjectList = data || [];
+        setSubjects(subjectList);
+        setLevels(
+          subjectList.flatMap((subject) =>
+            (subject.levels || []).map((level) => ({ ...level, subject }))
+          )
+        );
+      } catch {
+        // Fallback: load the flat levels endpoint and derive subjects from it
         try {
-          const subjects = await api.get<any[]>('/subjects');
-          const allLevels: Level[] = [];
-          for (const s of subjects) {
-            if (s.levels) {
-              for (const l of s.levels) {
-                allLevels.push({ ...l, subject: s });
-              }
-            }
-          }
-          setLevels(allLevels);
-          if (allLevels.length > 0) setLevelId(allLevels[0].id);
+          const data = await api.get<Level[]>('/subjects/levels');
+          const levelList = data || [];
+          setLevels(levelList);
+          const uniqueSubjects = new Map<string, Subject>();
+          levelList.forEach((level) => {
+            if (level.subject) uniqueSubjects.set(level.subject.id, level.subject);
+          });
+          setSubjects(Array.from(uniqueSubjects.values()));
         } catch {
-          setError('تعذر تحميل قائمة المستويات الدراسية');
+          setError('تعذر تحميل قائمة المواد والمستويات الدراسية');
         }
       } finally {
         setIsLoadingLevels(false);
       }
     }
-    loadLevels();
+    loadSubjectsAndLevels();
   }, []);
+
+  const availableLevels = levels.filter((level) => level.subjectId === subjectId);
+
+  const handleSubjectChange = (value: string) => {
+    setSubjectId(value);
+    setLevelId('');
+    setError(null);
+  };
+
+  const resetForm = () => {
+    setFullName('');
+    setSubjectId('');
+    setLevelId('');
+    setStudentPhone('');
+    setGuardianName('');
+    setGuardianPhone('');
+    setSchool('');
+    setNotes('');
+    setEnrollmentDate(new Date().toISOString().split('T')[0]);
+    setError(null);
+    setDuplicateWarning(null);
+    setShowNoPhoneWarning(false);
+  };
 
   const executeRegistration = async (ignoreDuplicates = false) => {
     try {
@@ -88,20 +114,13 @@ export default function NewStudentPage() {
       };
 
       const result = await api.post<any>('/students', payload);
-      setFullName('');
-      setStudentPhone('');
-      setGuardianName('');
-      setGuardianPhone('');
-      setSchool('');
-      setNotes('');
-      setDuplicateWarning(null);
-      setShowNoPhoneWarning(false);
+      resetForm();
       router.push(`/students/${result.id || result.student?.id}?created=true`);
     } catch (err: any) {
       if (err.data?.duplicates && err.data?.duplicates.length > 0) {
         setDuplicateWarning(err.data.duplicates);
       } else {
-        setError(err.message || 'حدث خطأ أثناء تسجيل الطالب');
+        setError(getArabicErrorMessage(err, 'حدث خطأ أثناء تسجيل الطالب'));
       }
     } finally {
       setIsSubmitting(false);
@@ -114,6 +133,10 @@ export default function NewStudentPage() {
 
     if (!fullName.trim()) {
       setError('يرجى إدخال اسم الطالب كاملاً');
+      return;
+    }
+    if (!subjectId) {
+      setError('يرجى اختيار المادة الدراسية');
       return;
     }
     if (!levelId) {
@@ -135,7 +158,7 @@ export default function NewStudentPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in duration-200">
+    <div className="w-full max-w-3xl mx-auto min-w-0 space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -232,30 +255,64 @@ export default function NewStudentPage() {
             />
           </div>
 
-          {/* Level / Subject */}
-          <div>
+          {/* Subject */}
+          <div className="min-w-0">
             <label className="block text-sm font-bold text-gray-800 mb-1.5">
-              المستوى الدراسي / المادة <span className="text-red-500">*</span>
+              المادة الدراسية <span className="text-red-500">*</span>
+            </label>
+            {isLoadingLevels ? (
+              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
+                جاري تحميل المواد...
+              </div>
+            ) : subjects.length === 0 ? (
+              <div className="text-xs text-red-600 p-2">
+                لا توجد مواد مسجلة! يرجى إضافة مادة ومستوى أولاً من صفحة المواد.
+              </div>
+            ) : (
+              <select
+                required
+                value={subjectId}
+                onChange={(e) => handleSubjectChange(e.target.value)}
+                className="w-full max-w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+              >
+                <option value="">اختر المادة الدراسية</option>
+                {subjects.map((subject) => (
+                  <option key={subject.id} value={subject.id}>
+                    {subject.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Level */}
+          <div className="min-w-0">
+            <label className="block text-sm font-bold text-gray-800 mb-1.5">
+              المستوى الدراسي <span className="text-red-500">*</span>
             </label>
             {isLoadingLevels ? (
               <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
                 جاري تحميل المستويات...
               </div>
-            ) : levels.length === 0 ? (
+            ) : !subjectId ? (
+              <div className="px-4 py-3 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-xs text-gray-500">
+                اختر المادة الدراسية أولاً لعرض المستويات المتاحة.
+              </div>
+            ) : availableLevels.length === 0 ? (
               <div className="text-xs text-red-600 p-2">
-                لا توجد مستويات مسجلة! يرجى إضافة مادة ومستوى أولاً من صفحة المواد.
+                لا توجد مستويات مسجلة لهذه المادة. يرجى إضافة مستوى أولاً من صفحة المواد.
               </div>
             ) : (
               <select
                 required
                 value={levelId}
                 onChange={(e) => setLevelId(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+                className="w-full max-w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
               >
-                {levels.map((lvl) => (
-                  <option key={lvl.id} value={lvl.id}>
-                    {lvl.subject?.name ? `${lvl.subject.name} - ` : ''}
-                    {lvl.name}
+                <option value="">اختر المستوى الدراسي</option>
+                {availableLevels.map((level) => (
+                  <option key={level.id} value={level.id}>
+                    {level.name}
                   </option>
                 ))}
               </select>
@@ -351,17 +408,26 @@ export default function NewStudentPage() {
         </div>
 
         {/* Submit */}
-        <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-gray-100">
+          <button
+            type="button"
+            onClick={resetForm}
+            disabled={isSubmitting}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors disabled:opacity-50"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>إعادة ضبط</span>
+          </button>
           <Link
             href="/students"
-            className="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors"
+            className="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors text-center"
           >
             إلغاء
           </Link>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-blue-500/25 transition-all text-sm disabled:opacity-50"
+            className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-blue-500/25 transition-all text-sm disabled:opacity-50"
           >
             {isSubmitting ? (
               <>

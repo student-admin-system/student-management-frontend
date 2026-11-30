@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
-import { Student, Level, StudentAttendanceReport } from '@/lib/types';
+import { getArabicErrorMessage } from '@/lib/errors';
+import { Student, StudentAttendanceReport } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -22,7 +23,6 @@ import {
   Trash2,
   AlertTriangle,
   History,
-  BookOpen,
   UserX,
   UserCheck,
   CheckCircle,
@@ -66,13 +66,6 @@ function StudentDetailContent() {
   const [editNotes, setEditNotes] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  // Change combination modal state
-  const [isCombinationOpen, setIsCombinationOpen] = useState(false);
-  const [levels, setLevels] = useState<Level[]>([]);
-  const [newLevelId, setNewLevelId] = useState('');
-  const [combinationEffectiveMonth, setCombinationEffectiveMonth] = useState('');
-  const [isSavingCombination, setIsSavingCombination] = useState(false);
-
   // Status toggle state
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [isSavingStatus, setIsSavingStatus] = useState(false);
@@ -115,7 +108,7 @@ function StudentDetailContent() {
       setEditSchool(data.school || '');
       setEditNotes(data.notes || '');
     } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل بيانات الطالب');
+      setError(getArabicErrorMessage(err, 'تعذر تحميل بيانات الطالب'));
     } finally {
       setIsLoading(false);
     }
@@ -123,11 +116,6 @@ function StudentDetailContent() {
 
   useEffect(() => {
     fetchStudent();
-    // Also load levels for combinations
-    api.get<Level[]>('/subjects/levels').then((lvls) => {
-      setLevels(lvls || []);
-      if (lvls && lvls.length > 0) setNewLevelId(lvls[0].id);
-    }).catch(() => {});
   }, [fetchStudent]);
 
   // Handle Edit Info Save
@@ -149,34 +137,9 @@ function StudentDetailContent() {
       setIsEditOpen(false);
       fetchStudent();
     } catch (err: any) {
-      setError(err?.message || 'تعذر تحديث بيانات الطالب');
+      setError(getArabicErrorMessage(err, 'تعذر تحديث بيانات الطالب'));
     } finally {
       setIsSavingEdit(false);
-    }
-  };
-
-  // Handle Change Combination Save (BR-14)
-  const handleSaveCombination = async () => {
-    if (!newLevelId || !combinationEffectiveMonth) {
-      setError('يرجى تحديد المستوى وشهر السريان');
-      return;
-    }
-    try {
-      setIsSavingCombination(true);
-      setError(null);
-      await api.post(`/students/${studentId}/combination`, {
-        levelId: newLevelId,
-        month: combinationEffectiveMonth,
-      });
-      setSuccess('تم تحديث المستوى الدراسي للطالب بنجاح');
-      setIsCombinationOpen(false);
-      setNewLevelId('');
-      setCombinationEffectiveMonth('');
-      fetchStudent();
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تغيير المستوى الدراسي');
-    } finally {
-      setIsSavingCombination(false);
     }
   };
 
@@ -198,7 +161,7 @@ function StudentDetailContent() {
       setIsStatusModalOpen(false);
       fetchStudent();
     } catch (err: any) {
-      setError(err?.message || 'تعذر تغيير حالة الطالب');
+      setError(getArabicErrorMessage(err, 'تعذر تغيير حالة الطالب'));
     } finally {
       setIsSavingStatus(false);
     }
@@ -217,7 +180,7 @@ function StudentDetailContent() {
       await api.delete(`/students/${studentId}`);
       router.push('/students');
     } catch (err: any) {
-      setError(err?.message || 'تعذر حذف الطالب');
+      setError(getArabicErrorMessage(err, 'تعذر حذف الطالب'));
       setIsDeleting(false);
     }
   };
@@ -233,7 +196,7 @@ function StudentDetailContent() {
       setVoidPaymentGroupId(null);
       fetchStudent();
     } catch (err: any) {
-      setError(err?.message || 'تعذر إلغاء الدفعة');
+      setError(getArabicErrorMessage(err, 'تعذر إلغاء الدفعة'));
     } finally {
       setIsVoidingPayment(false);
     }
@@ -250,7 +213,7 @@ function StudentDetailContent() {
       setWaiveChargeId(null);
       fetchStudent();
     } catch (err: any) {
-      setError(err?.message || 'تعذر إعفاء الرسوم');
+      setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
     } finally {
       setIsWaivingCharge(false);
     }
@@ -270,7 +233,7 @@ function StudentDetailContent() {
       setReopenMonth(null);
       fetchStudent();
     } catch (err: any) {
-      setError(err?.message || 'تعذر إعادة ضبط طريقة الدفع');
+      setError(getArabicErrorMessage(err, 'تعذر إعادة ضبط طريقة الدفع'));
     } finally {
       setIsReopening(false);
     }
@@ -300,20 +263,20 @@ function StudentDetailContent() {
     (!student.charges || student.charges.filter((c) => c.status !== 'VOIDED').length === 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Top Breadcrumb & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/students"
-            className="p-2 bg-white hover:bg-gray-100 rounded-xl border border-gray-200 text-gray-600 transition-colors cursor-pointer"
+            className="p-2 bg-white hover:bg-gray-100 rounded-xl border border-gray-200 text-gray-600 transition-colors cursor-pointer shrink-0"
           >
             <ArrowRight className="w-5 h-5" />
           </Link>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-gray-500 text-sm">#{student.studentNumber}</span>
-              <h1 className="text-2xl font-extrabold text-gray-900">{student.fullName}</h1>
+              <h1 className="text-2xl font-extrabold text-gray-900 break-words">{student.fullName}</h1>
               {student.status === 'ACTIVE' ? (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
                   نشط
@@ -331,7 +294,7 @@ function StudentDetailContent() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           <Link
             href={`/reports/statement?studentId=${student.id}`}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-bold text-xs transition-colors shadow-xs cursor-pointer"
@@ -357,15 +320,6 @@ function StudentDetailContent() {
               >
                 <Edit className="w-4 h-4" />
                 <span>تعديل البيانات</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsCombinationOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs transition-colors cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>تغيير المستوى</span>
               </button>
 
               <button
@@ -909,7 +863,7 @@ function StudentDetailContent() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">هاتف الطالب</label>
                   <input
@@ -977,67 +931,6 @@ function StudentDetailContent() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Change Combination Modal (BR-14) */}
-      {isCombinationOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
-            <h3 className="text-lg font-bold text-gray-900 mb-2">تغيير المستوى الدراسي</h3>
-            <p className="text-xs text-gray-500 mb-4">
-              حسب قواعد العمل (BR-14)، يسري التغيير من أول يوم في الشهر المحدد.
-            </p>
-            <div className="space-y-4 text-sm">
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">المستوى الجديد</label>
-                <select
-                  value={newLevelId}
-                  onChange={(e) => setNewLevelId(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl"
-                >
-                  {levels.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.subject?.name ? `${l.subject.name} - ` : ''}
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">شهر السريان (YYYY-MM)</label>
-                <input
-                  type="month"
-                  value={combinationEffectiveMonth}
-                  onChange={(e) => setCombinationEffectiveMonth(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCombinationOpen(false);
-                    setNewLevelId('');
-                    setCombinationEffectiveMonth('');
-                  }}
-                  className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="button"
-                  disabled={isSavingCombination}
-                  onClick={handleSaveCombination}
-                  className="px-5 py-2 bg-purple-600 text-white rounded-xl font-bold hover:bg-purple-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {isSavingCombination ? 'جاري الحفظ...' : 'تأكيد التغيير'}
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

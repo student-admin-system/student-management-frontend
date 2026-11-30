@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
-import { Level, Student, Attendance } from '@/lib/types';
+import { getArabicErrorMessage } from '@/lib/errors';
+import { Level, Student, Attendance, Subject } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -17,6 +18,7 @@ import {
   UserCheck,
   Calendar,
   Layers,
+  BookOpen,
   CreditCard,
   UserX,
   Sparkles,
@@ -36,6 +38,8 @@ export default function AttendancePage() {
     setDate(todayStr);
   }, []);
 
+  const [subjectId, setSubjectId] = useState('');
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [levelId, setLevelId] = useState('');
   const [levels, setLevels] = useState<Level[]>([]);
   const [effectiveFee, setEffectiveFee] = useState<{
@@ -84,27 +88,29 @@ export default function AttendancePage() {
     return () => clearTimeout(timer);
   }, [latestResult]);
 
-  // Load levels
+  // Load subjects and levels (no auto-selection: both must be chosen explicitly)
   useEffect(() => {
     async function init() {
       try {
         setIsLoadingStructure(true);
-        const lvls = await api.get<Level[]>('/subjects/levels');
-        setLevels(lvls || []);
-        if (lvls && lvls.length > 0) {
-          setLevelId(lvls[0].id);
-        }
+        const data = await api.get<Subject[]>('/subjects');
+        const subjectList = data || [];
+        setSubjects(subjectList);
+        setLevels(
+          subjectList.flatMap((subject) =>
+            (subject.levels || []).map((level) => ({ ...level, subject }))
+          )
+        );
       } catch {
         try {
-          const subjects = await api.get<any[]>('/subjects');
-          const flat: Level[] = [];
-          for (const s of subjects) {
-            if (s.levels) {
-              for (const l of s.levels) flat.push({ ...l, subject: s });
-            }
-          }
-          setLevels(flat);
-          if (flat.length > 0) setLevelId(flat[0].id);
+          const lvls = await api.get<Level[]>('/subjects/levels');
+          const levelList = lvls || [];
+          setLevels(levelList);
+          const uniqueSubjects = new Map<string, Subject>();
+          levelList.forEach((level) => {
+            if (level.subject) uniqueSubjects.set(level.subject.id, level.subject);
+          });
+          setSubjects(Array.from(uniqueSubjects.values()));
         } catch {
           setError('تعذر تحميل بيانات المواد والمستويات');
         }
@@ -115,9 +121,41 @@ export default function AttendancePage() {
     init();
   }, []);
 
+  const availableLevels = useMemo(
+    () => levels.filter((level) => level.subjectId === subjectId),
+    [levels, subjectId]
+  );
+
+  const hasSelection = Boolean(subjectId && levelId);
+
+  const handleSubjectChange = (value: string) => {
+    setSubjectId(value);
+    setLevelId('');
+    setSearchQuery('');
+    setSearchResults([]);
+    setEffectiveFee(null);
+    setRecordedList([]);
+    setAbsentList([]);
+    setLessonNumber(null);
+    setNoLessonOnDate(false);
+    setError(null);
+  };
+
+  const handleLevelChange = (value: string) => {
+    setLevelId(value);
+    setSearchQuery('');
+    setSearchResults([]);
+    setEffectiveFee(null);
+    setRecordedList([]);
+    setAbsentList([]);
+    setLessonNumber(null);
+    setNoLessonOnDate(false);
+    setError(null);
+  };
+
   // Load effective fees for selected level and month
   useEffect(() => {
-    if (!levelId || !date) return;
+    if (!subjectId || !levelId || !date) return;
     async function loadFee() {
       try {
         const month = date.slice(0, 7);
@@ -128,11 +166,11 @@ export default function AttendancePage() {
       }
     }
     loadFee();
-  }, [levelId, date]);
+  }, [subjectId, levelId, date]);
 
   // Load lesson attendances & absent list (with dynamic lesson numbering and backdated existence check)
   const fetchLessonAttendance = useCallback(async () => {
-    if (!levelId || !date) return;
+    if (!subjectId || !levelId || !date) return;
     try {
       setIsLoadingRecorded(true);
       const res = await api.get<any>(`/attendance/lesson?levelId=${levelId}&date=${date}`);
@@ -165,7 +203,7 @@ export default function AttendancePage() {
     } finally {
       setIsLoadingRecorded(false);
     }
-  }, [levelId, date, cairoToday]);
+  }, [subjectId, levelId, date, cairoToday]);
 
   useEffect(() => {
     fetchLessonAttendance();
@@ -173,7 +211,7 @@ export default function AttendancePage() {
 
   // Search students for attendance (FR-STU-04)
   useEffect(() => {
-    if (!searchQuery.trim() || !levelId) {
+    if (!searchQuery.trim() || !subjectId || !levelId) {
       setSearchResults([]);
       return;
     }
@@ -197,7 +235,7 @@ export default function AttendancePage() {
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [searchQuery, levelId, date]);
+  }, [searchQuery, subjectId, levelId, date]);
 
   // Record attendance with specified billing action (SRS v2.0)
   const handleRecord = async (
@@ -205,8 +243,8 @@ export default function AttendancePage() {
     studentName: string,
     billingAction?: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION'
   ) => {
-    if (!levelId || !date) {
-      setError('يرجى تحديد المستوى والتاريخ أولاً');
+    if (!subjectId || !levelId || !date) {
+      setError('يرجى اختيار المادة الدراسية والمستوى والتاريخ أولاً');
       return;
     }
 
@@ -263,7 +301,7 @@ export default function AttendancePage() {
 
       fetchLessonAttendance();
     } catch (err: any) {
-      setError(err?.message || 'تعذر تسجيل الحضور');
+      setError(getArabicErrorMessage(err, 'تعذر تسجيل الحضور'));
     } finally {
       setSubmittingStudentId(null);
     }
@@ -279,7 +317,7 @@ export default function AttendancePage() {
       setVoidAttendanceId(null);
       fetchLessonAttendance();
     } catch (err: any) {
-      setError(err?.message || 'تعذر إلغاء الحضور');
+      setError(getArabicErrorMessage(err, 'تعذر إلغاء الحضور'));
     } finally {
       setIsVoiding(false);
     }
@@ -288,7 +326,7 @@ export default function AttendancePage() {
   const selectedLevel = levels.find((l) => l.id === levelId);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Title & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -323,10 +361,10 @@ export default function AttendancePage() {
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
-      {/* Lesson Selector Bar (SRS v2.0: Level + Date only, No Groups) */}
-      <div className="bg-white p-5 rounded-3xl border border-gray-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+      {/* Lesson Selector Bar (SRS v2.0: Subject + Level + Date, No Groups) */}
+      <div className="bg-white p-5 rounded-3xl border border-gray-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
         {/* Date */}
-        <div>
+        <div className="min-w-0">
           <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
             <Calendar className="w-4 h-4 text-blue-600" />
             <span>تاريخ الحصة</span>
@@ -335,39 +373,63 @@ export default function AttendancePage() {
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+            className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
           />
         </div>
 
+        {/* Subject */}
+        <div className="min-w-0">
+          <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4 text-blue-600" />
+            <span>المادة الدراسية</span>
+          </label>
+          <select
+            value={subjectId}
+            onChange={(e) => handleSubjectChange(e.target.value)}
+            disabled={isLoadingStructure}
+            className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:opacity-50"
+          >
+            <option value="">اختر المادة الدراسية</option>
+            {subjects.map((subject) => (
+              <option key={subject.id} value={subject.id}>
+                {subject.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Level */}
-        <div>
+        <div className="min-w-0">
           <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-blue-600" />
-            <span>المستوى / المادة</span>
+            <span>المستوى الدراسي</span>
           </label>
           <select
             value={levelId}
-            onChange={(e) => setLevelId(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+            onChange={(e) => handleLevelChange(e.target.value)}
+            disabled={isLoadingStructure || !subjectId || availableLevels.length === 0}
+            className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:opacity-50"
           >
-            {levels.map((lvl) => (
-              <option key={lvl.id} value={lvl.id}>
-                {lvl.subject?.name ? `${lvl.subject.name} - ` : ''}
-                {lvl.name}
+            <option value="">
+              {subjectId ? 'اختر المستوى الدراسي' : 'اختر المادة أولاً'}
+            </option>
+            {availableLevels.map((level) => (
+              <option key={level.id} value={level.id}>
+                {level.name}
               </option>
             ))}
           </select>
         </div>
 
         {/* Lesson Summary Card */}
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50/50 p-3 rounded-2xl border border-blue-100 flex items-center justify-between">
-          <div>
+        <div className="min-w-0 bg-gradient-to-r from-blue-50 to-indigo-50/50 p-3 rounded-2xl border border-blue-100 flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <div className="text-[11px] font-bold text-blue-600">الحصة الحالية</div>
-            <div className="text-sm font-black text-gray-900 mt-0.5">
-              {selectedLevel ? `${selectedLevel.subject?.name || ''} - ${selectedLevel.name}` : '-'}
+            <div className="text-sm font-black text-gray-900 mt-0.5 break-words">
+              {selectedLevel ? `${selectedLevel.subject?.name || ''} - ${selectedLevel.name}` : 'لم يتم اختيار المستوى'}
             </div>
           </div>
-          <div className="text-left">
+          <div className="text-left shrink-0">
             <span className="px-3 py-1 rounded-xl bg-white text-blue-700 font-black text-xs shadow-2xs border border-blue-200">
               {lessonNumber ? `حصة #${lessonNumber}` : 'درس جديد'}
             </span>
@@ -432,6 +494,15 @@ export default function AttendancePage() {
           </div>
         </div>
 
+        {!hasSelection && (
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl text-blue-900 text-sm font-bold flex items-start gap-2">
+            <AlertCircle className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+            <span>
+              يرجى اختيار المادة الدراسية والمستوى أولاً قبل البحث عن الطلاب أو تسجيل الحضور.
+            </span>
+          </div>
+        )}
+
         {noLessonOnDate && (
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm font-bold flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
@@ -441,22 +512,24 @@ export default function AttendancePage() {
           </div>
         )}
 
-        <div className="relative">
+        <div className="relative min-w-0">
           <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-gray-400">
             <Search className="w-5 h-5" />
           </div>
           <input
             type="text"
-            disabled={noLessonOnDate}
+            disabled={!hasSelection || noLessonOnDate}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
-              noLessonOnDate
+              !hasSelection
+                ? 'اختر المادة والمستوى أولاً لتفعيل البحث'
+                : noLessonOnDate
                 ? 'لا يمكن تسجيل الحضور - لم تنعقد حصة في هذا التاريخ'
                 : 'ابحث برقم الطالب أو اسمه لتسجيل الحضور...'
             }
-            className={`w-full pr-12 pl-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all shadow-inner ${
-              noLessonOnDate ? 'opacity-50 cursor-not-allowed' : ''
+            className={`w-full max-w-full pr-12 pl-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all shadow-inner ${
+              !hasSelection || noLessonOnDate ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           />
         </div>
@@ -493,16 +566,16 @@ export default function AttendancePage() {
               return (
                 <div
                   key={stu.id}
-                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-blue-50/30 transition-colors"
+                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-blue-50/30 transition-colors min-w-0"
                 >
                   {/* Student Details */}
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
                     <span className="font-bold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-xl text-xs font-mono shrink-0">
                       #{stu.studentNumber}
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-gray-900 text-base">{stu.fullName}</span>
+                        <span className="font-bold text-gray-900 text-base break-words">{stu.fullName}</span>
                         {/* Student academic level / combination */}
                         <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
                           {stu.combination || stu.levelName || 'المستوى الحالي'}
@@ -536,7 +609,7 @@ export default function AttendancePage() {
                   </div>
 
                   {/* Actions according to SRS v2.0 Workflow */}
-                  <div className="shrink-0">
+                  <div className="shrink-0 max-w-full min-w-0">
                     {alreadyRecorded ? (
                       <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold">
                         <AlertCircle className="w-3.5 h-3.5" />
@@ -626,7 +699,7 @@ export default function AttendancePage() {
       {/* Tabs: Recorded Students vs Absent List */}
       <div className="bg-white rounded-3xl border border-gray-200/80 shadow-xs overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab('recorded')}
@@ -664,8 +737,8 @@ export default function AttendancePage() {
         </div>
 
         {activeTab === 'recorded' ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
+          <div className="overflow-x-auto max-w-full">
+            <table className="w-full min-w-[560px] text-right text-sm">
               <thead className="bg-gray-50/70 text-gray-600 text-xs font-bold border-b border-gray-200">
                 <tr>
                   <th className="py-3 px-4">رقم الطالب</th>
