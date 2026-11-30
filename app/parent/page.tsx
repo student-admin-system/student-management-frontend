@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { Alert } from '@/components/Alert';
 import { api } from '@/lib/api';
 import { getArabicErrorMessage } from '@/lib/errors';
@@ -43,19 +42,8 @@ interface ParentInquiryStudent {
     }>;
   };
   billing: {
-    method: 'SUBSCRIPTION' | 'PER_LESSON' | null;
-    isConfirmed: boolean;
-    paidAmount: string;
-    waivedAmount: string;
     dueAmount: string;
-    charges: Array<{
-      id: string;
-      type: 'SUBSCRIPTION' | 'PER_LESSON';
-      status: 'UNPAID' | 'PAID' | 'WAIVED';
-      amount: string;
-      paidAmount: string;
-      remainingAmount: string;
-    }>;
+    dueMonths: Array<{ month: string; amount: string }>;
   };
   exams: ParentExamResult[];
 }
@@ -110,9 +98,6 @@ export default function ParentInquiryPage() {
   return (
     <div className="mx-auto min-w-0 max-w-4xl space-y-6 overflow-x-hidden">
       <header className="space-y-2">
-        <Link href="/login" className="text-sm font-bold text-blue-700 hover:underline">
-          العودة إلى تسجيل الدخول
-        </Link>
         <h1 className="text-2xl font-extrabold text-gray-900">استعلام ولي الأمر</h1>
         <p className="text-sm leading-6 text-gray-600">
           أدخل رقم الهاتف المسجل لدى المدرسة للاطلاع على الحضور والاشتراكات والامتحانات.
@@ -145,7 +130,7 @@ export default function ParentInquiryPage() {
             type="month"
             value={month}
             onChange={(event) => setMonth(event.target.value)}
-            className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-base outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="mt-1 min-h-12 w-full min-w-0 max-w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-base outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </label>
         <button
@@ -228,39 +213,32 @@ export default function ParentInquiryPage() {
           </section>
 
           <section className="space-y-3">
-            <h3 className="font-bold text-gray-900">الاشتراك والمستحقات</h3>
-            <p className="text-sm text-gray-600">
-              طريقة الفوترة: {billing.method === 'SUBSCRIPTION' ? 'اشتراك شهري' : billing.method === 'PER_LESSON' ? 'بالجلسة' : 'غير محددة'}
-              {' · '}
-              {billing.isConfirmed ? 'تم تأكيدها' : 'غير مؤكدة'}
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="rounded-xl bg-emerald-50 p-3">
-                <p className="text-xs text-emerald-700">المحصل</p>
-                <p className="mt-1 break-words font-bold text-emerald-900">{formatEGP(billing.paidAmount)}</p>
-              </div>
-              <div className="rounded-xl bg-amber-50 p-3">
-                <p className="text-xs text-amber-700">المتبقي</p>
-                <p className="mt-1 break-words font-bold text-amber-900">{formatEGP(billing.dueAmount)}</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-xs text-slate-600">المعفى</p>
-                <p className="mt-1 break-words font-bold text-slate-800">{formatEGP(billing.waivedAmount)}</p>
-              </div>
-            </div>
-            {billing.charges.length > 0 && (
-              <ul className="space-y-2">
-                {billing.charges.map((charge) => (
-                  <li key={charge.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 p-3 text-sm">
-                    <span className="min-w-0 break-words text-gray-700">
-                      {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'رسوم جلسة'} · {formatEGP(charge.amount)}
-                    </span>
-                    <span className="shrink-0 font-bold text-gray-700">
-                      {charge.status === 'WAIVED' ? 'معفى' : charge.status === 'PAID' ? 'مسدد' : `متبقي ${formatEGP(charge.remainingAmount)}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            <h3 className="font-bold text-gray-900">المستحقات</h3>
+            {typeof billing?.dueAmount === 'string' && Array.isArray(billing.dueMonths) ? (
+              <>
+                <div className="rounded-xl bg-amber-50 p-4">
+                  <p className="text-xs font-semibold text-amber-800">إجمالي المستحقات المتبقية عن كل الشهور</p>
+                  <p className="mt-1 break-words text-xl font-extrabold text-amber-950">
+                    {formatEGP(billing.dueAmount)}
+                  </p>
+                </div>
+                {billing.dueMonths.length > 0 ? (
+                  <ul className="space-y-2">
+                    {billing.dueMonths.map((dueMonth) => (
+                      <li key={dueMonth.month} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-100 p-3 text-sm">
+                        <span className="font-mono font-semibold text-gray-700">{dueMonth.month}</span>
+                        <span className="shrink-0 font-bold text-amber-800">{formatEGP(dueMonth.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-gray-500">لا توجد مستحقات متبقية.</p>
+                )}
+              </>
+            ) : (
+              <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
+                تعذر تحميل تفصيل المستحقات المتراكمة. يرجى المحاولة مرة أخرى لاحقاً.
+              </p>
             )}
           </section>
 
@@ -272,7 +250,7 @@ export default function ParentInquiryPage() {
                   <li key={exam.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
                     <div className="min-w-0">
                       <p className="break-words text-sm font-bold text-gray-800">{exam.title}</p>
-                      <p className="mt-1 text-xs text-gray-500">{exam.subject.name} — {exam.level.name} · {exam.date}</p>
+                      <p className="mt-1 font-mono text-xs text-gray-500">{exam.date}</p>
                     </div>
                     {exam.status === 'ABSENT' ? (
                       <span className="shrink-0 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">غائب</span>

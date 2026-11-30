@@ -14,20 +14,18 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: 'طلابي',
-  applicationName: 'طلابي',
-  description: 'طلابي - إدارة الطلاب والحضور والاشتراكات والدرجات',
+  title: 'طلّابي',
+  applicationName: 'طلّابي',
+  description: 'طلّابي - إدارة الطلاب والحضور والاشتراكات والدرجات',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    title: 'طلابي',
+    title: 'طلّابي',
     statusBarStyle: 'default',
   },
   icons: {
-    icon: [
-      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-    ],
+    icon: [{ url: '/favicon.ico', sizes: 'any', type: 'image/x-icon' }],
+    shortcut: '/favicon.ico',
     apple: '/apple-touch-icon.png',
   },
 };

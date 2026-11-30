@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -19,7 +20,6 @@ import {
   Menu,
   X,
   ChevronDown,
-  GraduationCap,
   ShieldCheck,
   UserCheck,
   Wallet,
@@ -120,17 +120,15 @@ export function Navbar() {
           <div className="flex items-center gap-5 lg:gap-7">
             <Link
               href="/"
-              className="flex items-center gap-2.5 font-black text-lg sm:text-xl text-gray-900 group transition-all"
+              className="flex min-w-0 items-center gap-2.5 font-black text-lg sm:text-xl text-gray-900 group transition-all"
             >
-              <div className="w-10 h-10 bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-                <GraduationCap className="w-6 h-6" />
-              </div>
-              <div className="flex flex-col">
-                <span className="leading-tight font-extrabold text-gray-900">طلابي</span>
-                <span className="text-[10px] font-semibold text-blue-600 tracking-wider">
-                  الإصدار الذكي 2.0
-                </span>
-              </div>
+              <Image
+                src="/Tollabi.png"
+                alt="شعار طلّابي"
+                width={1274}
+                height={678}
+                className="h-10 w-auto max-w-[120px] shrink-0 object-contain sm:max-w-[150px]"
+              />
             </Link>
 
             {/* Desktop Navigation Links */}
