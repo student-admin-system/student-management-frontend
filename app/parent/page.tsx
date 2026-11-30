@@ -1,0 +1,293 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { Alert } from '@/components/Alert';
+import { api } from '@/lib/api';
+import { getArabicErrorMessage } from '@/lib/errors';
+import { formatEGP, formatNumber } from '@/lib/format';
+
+interface ParentExamResult {
+  id: string;
+  title: string;
+  date: string;
+  maxScore: string;
+  score: string | null;
+  status: 'GRADED' | 'ABSENT';
+  subject: { name: string };
+  level: { name: string };
+}
+
+interface ParentInquiryStudent {
+  student: {
+    id: string;
+    studentNumber: number;
+    fullName: string;
+    guardianName: string | null;
+    enrollmentDate: string;
+    status: 'ACTIVE' | 'INACTIVE';
+  };
+  month: string;
+  enrollments: Array<{
+    subject: { id: string; name: string };
+    level: { id: string; name: string };
+  }>;
+  attendance: {
+    attendedCount: number;
+    absentCount: number;
+    records: Array<{
+      date: string;
+      subject: string;
+      level: string;
+      status: 'ATTENDED' | 'ABSENT';
+    }>;
+  };
+  billing: {
+    method: 'SUBSCRIPTION' | 'PER_LESSON' | null;
+    isConfirmed: boolean;
+    paidAmount: string;
+    waivedAmount: string;
+    dueAmount: string;
+    charges: Array<{
+      id: string;
+      type: 'SUBSCRIPTION' | 'PER_LESSON';
+      status: 'UNPAID' | 'PAID' | 'WAIVED';
+      amount: string;
+      paidAmount: string;
+      remainingAmount: string;
+    }>;
+  };
+  exams: ParentExamResult[];
+}
+
+interface ParentInquiryResponse {
+  month: string;
+  students: ParentInquiryStudent[];
+}
+
+function getCairoMonth() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date());
+}
+
+function scoreText(score: string, maxScore: string) {
+  return `${formatNumber(score)} / ${formatNumber(maxScore)}`;
+}
+
+export default function ParentInquiryPage() {
+  const [phone, setPhone] = useState('');
+  const [month, setMonth] = useState(getCairoMonth);
+  const [students, setStudents] = useState<ParentInquiryStudent[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!phone.trim()) {
+      setError('يرجى إدخال رقم الهاتف');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+      setStudents([]);
+      const response = await api.post<ParentInquiryResponse>('/parent-inquiry', {
+        phone: phone.trim(),
+        month,
+      });
+      setStudents(response.students);
+    } catch (requestError) {
+      setError(getArabicErrorMessage(requestError, 'تعذر إتمام الاستعلام. يرجى المحاولة لاحقاً.'));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto min-w-0 max-w-4xl space-y-6 overflow-x-hidden">
+      <header className="space-y-2">
+        <Link href="/login" className="text-sm font-bold text-blue-700 hover:underline">
+          العودة إلى تسجيل الدخول
+        </Link>
+        <h1 className="text-2xl font-extrabold text-gray-900">استعلام ولي الأمر</h1>
+        <p className="text-sm leading-6 text-gray-600">
+          أدخل رقم الهاتف المسجل لدى المدرسة للاطلاع على الحضور والاشتراكات والامتحانات.
+        </p>
+      </header>
+
+      {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
+
+      <form
+        onSubmit={handleSubmit}
+        className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)_auto] sm:items-end sm:p-6"
+      >
+        <label className="min-w-0 text-sm font-bold text-gray-700">
+          رقم الهاتف
+          <input
+            required
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="أدخل رقم هاتف الطالب أو ولي الأمر"
+            className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-base outline-hidden focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
+          />
+        </label>
+        <label className="min-w-0 text-sm font-bold text-gray-700">
+          الشهر
+          <input
+            required
+            type="month"
+            value={month}
+            onChange={(event) => setMonth(event.target.value)}
+            className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-base outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={isLoading || !month}
+          className="inline-flex min-h-12 items-center justify-center rounded-xl bg-blue-700 px-6 text-sm font-bold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 sm:whitespace-nowrap"
+        >
+          {isLoading ? 'جاري البحث...' : 'عرض البيانات'}
+        </button>
+      </form>
+
+      {isLoading && (
+        <div className="flex items-center justify-center gap-3 rounded-xl bg-blue-50 p-5 text-sm font-semibold text-blue-800" role="status">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
+          جاري تحميل بيانات الطلاب...
+        </div>
+      )}
+
+      {students.map(({ student, month: resultMonth, enrollments, attendance, billing, exams }) => (
+        <article
+          key={student.id}
+          className="min-w-0 space-y-5 overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6"
+        >
+          <header className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-bold text-blue-700">رقم الطالب #{student.studentNumber}</p>
+              <h2 className="mt-1 break-words text-xl font-extrabold text-gray-900">{student.fullName}</h2>
+              {student.guardianName && (
+                <p className="mt-1 text-sm text-gray-500">ولي الأمر: {student.guardianName}</p>
+              )}
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${student.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+              {student.status === 'ACTIVE' ? 'نشط' : 'غير نشط'}
+            </span>
+          </header>
+
+          <section className="space-y-2">
+            <h3 className="font-bold text-gray-900">المادة والمستوى · {resultMonth}</h3>
+            {enrollments.length ? (
+              <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                {enrollments.map((enrollment) => (
+                  <li key={enrollment.level.id} className="min-w-0 break-words rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+                    {enrollment.subject.name} — {enrollment.level.name}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-500">لا يوجد تسجيل لمادة أو مستوى في هذا الشهر.</p>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="font-bold text-gray-900">الحضور والغياب</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-emerald-50 p-3">
+                <p className="text-xs font-semibold text-emerald-700">حضور</p>
+                <p className="mt-1 text-xl font-extrabold text-emerald-900">{formatNumber(attendance.attendedCount)}</p>
+              </div>
+              <div className="rounded-xl bg-rose-50 p-3">
+                <p className="text-xs font-semibold text-rose-700">غياب</p>
+                <p className="mt-1 text-xl font-extrabold text-rose-900">{formatNumber(attendance.absentCount)}</p>
+              </div>
+            </div>
+            {attendance.records.length > 0 && (
+              <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100">
+                {attendance.records.map((record, index) => (
+                  <li key={`${record.date}-${index}`} className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                    <span className="min-w-0 break-words">
+                      <span className="font-mono text-gray-500">{record.date}</span>
+                      <span className="text-gray-400"> · </span>
+                      {record.subject} — {record.level}
+                    </span>
+                    <span className={`shrink-0 text-xs font-bold ${record.status === 'ATTENDED' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {record.status === 'ATTENDED' ? 'حاضر' : 'غائب'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="font-bold text-gray-900">الاشتراك والمستحقات</h3>
+            <p className="text-sm text-gray-600">
+              طريقة الفوترة: {billing.method === 'SUBSCRIPTION' ? 'اشتراك شهري' : billing.method === 'PER_LESSON' ? 'بالجلسة' : 'غير محددة'}
+              {' · '}
+              {billing.isConfirmed ? 'تم تأكيدها' : 'غير مؤكدة'}
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="rounded-xl bg-emerald-50 p-3">
+                <p className="text-xs text-emerald-700">المحصل</p>
+                <p className="mt-1 break-words font-bold text-emerald-900">{formatEGP(billing.paidAmount)}</p>
+              </div>
+              <div className="rounded-xl bg-amber-50 p-3">
+                <p className="text-xs text-amber-700">المتبقي</p>
+                <p className="mt-1 break-words font-bold text-amber-900">{formatEGP(billing.dueAmount)}</p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <p className="text-xs text-slate-600">المعفى</p>
+                <p className="mt-1 break-words font-bold text-slate-800">{formatEGP(billing.waivedAmount)}</p>
+              </div>
+            </div>
+            {billing.charges.length > 0 && (
+              <ul className="space-y-2">
+                {billing.charges.map((charge) => (
+                  <li key={charge.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 p-3 text-sm">
+                    <span className="min-w-0 break-words text-gray-700">
+                      {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'رسوم جلسة'} · {formatEGP(charge.amount)}
+                    </span>
+                    <span className="shrink-0 font-bold text-gray-700">
+                      {charge.status === 'WAIVED' ? 'معفى' : charge.status === 'PAID' ? 'مسدد' : `متبقي ${formatEGP(charge.remainingAmount)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="font-bold text-gray-900">الامتحانات والدرجات</h3>
+            {exams.length ? (
+              <ul className="space-y-2">
+                {exams.map((exam) => (
+                  <li key={exam.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-bold text-gray-800">{exam.title}</p>
+                      <p className="mt-1 text-xs text-gray-500">{exam.subject.name} — {exam.level.name} · {exam.date}</p>
+                    </div>
+                    {exam.status === 'ABSENT' ? (
+                      <span className="shrink-0 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">غائب</span>
+                    ) : (
+                      <span className="shrink-0 font-mono text-sm font-bold text-blue-800">{scoreText(exam.score ?? '0', exam.maxScore)}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-500">لا توجد امتحانات مسجلة في هذا الشهر.</p>
+            )}
+          </section>
+        </article>
+      ))}
+    </div>
+  );
+}

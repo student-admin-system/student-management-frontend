@@ -16,6 +16,7 @@ import {
   Users,
   FileBarChart,
   ArrowUpLeft,
+  ClipboardList,
 } from 'lucide-react';
 
 interface DashboardStats {
@@ -222,6 +223,23 @@ export default function DashboardPage() {
               </h3>
               <p className="text-xs text-gray-500 mt-1">
                 البحث والتصفية وعرض ملفات الطلاب
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            href="/exams"
+            className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
+          >
+            <div className="p-3 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+              <ClipboardList className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-900 text-sm group-hover:text-amber-600 transition-colors">
+                الامتحانات والدرجات
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                إنشاء الامتحانات وتسجيل درجات الطلاب
               </p>
             </div>
           </Link>

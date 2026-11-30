@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Cairo } from 'next/font/google';
 import { Suspense } from 'react';
 import './globals.css';
@@ -14,8 +14,27 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: 'نظام إدارة الطلاب',
-  description: 'نظام إدارة الطلاب والحضور والاشتراكات والمدفوعات',
+  title: 'طلابي',
+  applicationName: 'طلابي',
+  description: 'طلابي - إدارة الطلاب والحضور والاشتراكات والدرجات',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'طلابي',
+    statusBarStyle: 'default',
+  },
+  icons: {
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#1d4ed8',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({

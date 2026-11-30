@@ -7,12 +7,13 @@ import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { getArabicErrorMessage } from '@/lib/errors';
-import { Student, StudentAttendanceReport } from '@/lib/types';
+import { Student, StudentAttendanceReport, StudentExamResult } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import {
   User,
+  BookOpen,
   ArrowRight,
   Phone,
   School,
@@ -50,6 +51,10 @@ function StudentDetailContent() {
 
   const [student, setStudent] = useState<Student | null>(null);
   const [attendanceReport, setAttendanceReport] = useState<StudentAttendanceReport | null>(null);
+  const [examMonth, setExamMonth] = useState(() => getCurrentCairoMonth());
+  const [examResults, setExamResults] = useState<StudentExamResult[]>([]);
+  const [isLoadingExams, setIsLoadingExams] = useState(true);
+  const [examError, setExamError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -131,6 +136,31 @@ function StudentDetailContent() {
   useEffect(() => {
     fetchStudent();
   }, [fetchStudent]);
+
+  useEffect(() => {
+    if (!studentId) return;
+    let cancelled = false;
+    async function loadExamResults() {
+      try {
+        setIsLoadingExams(true);
+        setExamError(null);
+        const result = await api.get<{ results: StudentExamResult[] }>(
+          `/exams/students/${studentId}/results?month=${examMonth}`
+        );
+        if (!cancelled) setExamResults(result.results);
+      } catch (err) {
+        if (!cancelled) {
+          setExamError(getArabicErrorMessage(err, 'تعذر تحميل امتحانات ودرجات الطالب'));
+        }
+      } finally {
+        if (!cancelled) setIsLoadingExams(false);
+      }
+    }
+    loadExamResults();
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, examMonth]);
 
   // Handle Edit Info Save
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -645,6 +675,65 @@ function StudentDetailContent() {
           </div>
         )}
       </div>
+
+      {/* Exams and Grades */}
+      <section className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="flex items-center gap-2 font-bold text-gray-900">
+            <BookOpen className="h-5 w-5 text-amber-600" />
+            <span>الامتحانات والدرجات</span>
+          </h3>
+          <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+            <span>الشهر</span>
+            <input
+              type="month"
+              value={examMonth}
+              onChange={(event) => setExamMonth(event.target.value)}
+              className="min-h-11 rounded-lg border border-gray-200 bg-white px-2 text-xs"
+              aria-label="تصفية الامتحانات حسب الشهر"
+            />
+          </label>
+        </div>
+
+        {examError && <Alert type="error" message={examError} onClose={() => setExamError(null)} />}
+        {isLoadingExams ? (
+          <p className="py-6 text-center text-sm text-gray-500">جاري تحميل الامتحانات والدرجات...</p>
+        ) : examResults.length === 0 ? (
+          <p className="py-6 text-center text-sm text-gray-500">
+            لا توجد امتحانات لهذا الطالب في شهر {examMonth}
+          </p>
+        ) : (
+          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+            {examResults.map((result) => (
+              <article
+                key={result.id}
+                className="min-w-0 rounded-xl border border-gray-200 p-4"
+              >
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="break-words font-bold text-gray-900">{result.title}</h4>
+                    <p className="mt-1 break-words text-xs text-gray-500">
+                      {result.subject.name} - {result.level.name}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-gray-500">{result.date}</p>
+                  </div>
+                  {result.status === 'ABSENT' || result.score === null ? (
+                    <span className="shrink-0 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-800">
+                      غائب
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 font-mono text-sm font-black text-emerald-800">
+                      {Number(result.score).toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                      {' / '}
+                      {Number(result.maxScore).toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                    </span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Charges & Financial Records */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">

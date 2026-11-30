@@ -9,7 +9,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const isPublicRoute = pathname === '/login';
+  const isPublicRoute = pathname === '/login' || pathname === '/parent';
 
   useEffect(() => {
     if (!isLoading && !user && !isPublicRoute) {
@@ -17,7 +17,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, user, isPublicRoute, router]);
 
-  // If on public login route, render children directly
+  // Public routes render without requiring an authenticated user.
   if (isPublicRoute) {
     return <>{children}</>;
   }

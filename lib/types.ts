@@ -26,6 +26,39 @@ export interface Subject {
   levels?: Level[];
 }
 
+export interface Exam {
+  id: string;
+  subjectId: string;
+  levelId: string;
+  title: string;
+  date: string;
+  month: string;
+  maxScore: string;
+  subject: { id: string; name: string };
+  level: { id: string; name: string };
+  _count?: { results: number };
+}
+
+export interface ExamStudent {
+  id: string;
+  studentNumber: number;
+  fullName: string;
+  score: string | null;
+  status: 'GRADED' | 'ABSENT';
+}
+
+export interface StudentExamResult {
+  id: string;
+  title: string;
+  date: string;
+  month: string;
+  maxScore: string;
+  score: string | null;
+  status: 'GRADED' | 'ABSENT';
+  subject: { id: string; name: string };
+  level: { id: string; name: string };
+}
+
 export interface Level {
   id: string;
   subjectId: string;

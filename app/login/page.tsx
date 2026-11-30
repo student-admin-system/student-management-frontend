@@ -2,8 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { Alert } from '@/components/Alert';
+import { getArabicErrorMessage } from '@/lib/errors';
 import { Lock, User, BookOpen } from 'lucide-react';
 
 export default function LoginPage() {
@@ -27,8 +29,8 @@ export default function LoginPage() {
       setError(null);
       await login(cleanUsername, password);
       router.push('/');
-    } catch (err: any) {
-      setError(err?.message || 'اسم المستخدم أو كلمة المرور غير صحيحة');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'اسم المستخدم أو كلمة المرور غير صحيحة'));
     } finally {
       setIsSubmitting(false);
     }
@@ -127,6 +129,12 @@ export default function LoginPage() {
             </button>
           </div>
         </form>
+        <p className="text-center text-sm text-gray-600">
+          ولي الأمر؟{' '}
+          <Link href="/parent" className="font-bold text-blue-700 underline-offset-4 hover:underline">
+            استعلم عن بيانات الطالب
+          </Link>
+        </p>
       </div>
     </div>
   );

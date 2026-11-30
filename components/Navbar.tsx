@@ -25,6 +25,7 @@ import {
   Wallet,
   Layers,
   FileText,
+  ClipboardList,
 } from 'lucide-react';
 
 export function Navbar() {
@@ -81,7 +82,7 @@ export function Navbar() {
   }, [pathname]);
 
   // If on login page or unauthenticated, don't show navigation
-  if (pathname === '/login' || !user) return null;
+  if (pathname === '/login' || pathname === '/parent' || !user) return null;
 
   const isActive = (path: string) => {
     if (path === '/') return pathname === '/';
@@ -125,7 +126,7 @@ export function Navbar() {
                 <GraduationCap className="w-6 h-6" />
               </div>
               <div className="flex flex-col">
-                <span className="leading-tight font-extrabold text-gray-900">نظام إدارة الطلاب</span>
+                <span className="leading-tight font-extrabold text-gray-900">طلابي</span>
                 <span className="text-[10px] font-semibold text-blue-600 tracking-wider">
                   الإصدار الذكي 2.0
                 </span>
@@ -257,6 +258,14 @@ export function Navbar() {
                     >
                       <CalendarCheck className="w-4 h-4 text-emerald-500" />
                       <span>تقرير الحضور اليومي</span>
+                    </Link>
+
+                    <Link
+                      href="/exams"
+                      className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-amber-50 hover:text-amber-700 font-medium transition-colors"
+                    >
+                      <ClipboardList className="w-4 h-4 text-amber-500" />
+                      <span>الامتحانات والدرجات</span>
                     </Link>
 
                     <Link
@@ -448,6 +457,11 @@ export function Navbar() {
             <Link href="/payments" className={navLinkClass('/payments')}>
               <CreditCard className="w-4 h-4" />
               <span>تسجيل المدفوعات والتحصيل</span>
+            </Link>
+
+            <Link href="/exams" className={navLinkClass('/exams')}>
+              <ClipboardList className="w-4 h-4 text-amber-600" />
+              <span>الامتحانات والدرجات</span>
             </Link>
 
             {isAdmin && (

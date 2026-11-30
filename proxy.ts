@@ -4,6 +4,10 @@ import type { NextRequest } from 'next/server';
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (pathname === '/parent') {
+    return NextResponse.next();
+  }
+
   // Allow static files, Next internals, api proxies, and public assets
   if (
     pathname.startsWith('/_next') ||
