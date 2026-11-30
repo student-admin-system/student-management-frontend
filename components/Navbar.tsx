@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 
 export function Navbar() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, isAssistant, logout } = useAuth();
   const pathname = usePathname();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -267,7 +267,7 @@ export function Navbar() {
                       <span>تحصيلات اليوم</span>
                     </Link>
 
-                    {isAdmin && (
+                    {(isAdmin || isAssistant) && (
                       <>
                         <div className="border-t border-gray-100 my-1.5"></div>
                         <div className="px-4 py-1.5 text-[11px] font-bold text-gray-400 tracking-wider">
@@ -282,13 +282,15 @@ export function Navbar() {
                           <span>قائمة المدينين والمتأخرات</span>
                         </Link>
 
-                        <Link
-                          href="/reports/financial"
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 font-medium transition-colors"
-                        >
-                          <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                          <span>الملخص المالي الشهري</span>
-                        </Link>
+                        {isAdmin && (
+                          <Link
+                            href="/reports/financial"
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 font-medium transition-colors"
+                          >
+                            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+                            <span>الملخص المالي الشهري</span>
+                          </Link>
+                        )}
 
                       </>
                     )}
@@ -483,18 +485,19 @@ export function Navbar() {
               <span>تحصيلات اليوم</span>
             </Link>
 
+            {(isAdmin || isAssistant) && (
+              <Link href="/reports/debtors" className={navLinkClass('/reports/debtors')}>
+                <span className="w-2 h-2 rounded-full bg-rose-500 ml-1"></span>
+                <span>قائمة المدينين (المتأخرات)</span>
+              </Link>
+            )}
+
             {isAdmin && (
               <>
-                <Link href="/reports/debtors" className={navLinkClass('/reports/debtors')}>
-                  <span className="w-2 h-2 rounded-full bg-rose-500 ml-1"></span>
-                  <span>قائمة المدينين (المتأخرات)</span>
-                </Link>
-
                 <Link href="/reports/financial" className={navLinkClass('/reports/financial')}>
                   <span className="w-2 h-2 rounded-full bg-indigo-500 ml-1"></span>
                   <span>الملخص المالي الشهري</span>
                 </Link>
-
                 <div className="pt-2"></div>
                 <Link href="/settings" className={navLinkClass('/settings')}>
                   <Settings className="w-4 h-4" />

@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { Student, Charge, PaymentGroup } from '@/lib/types';
+import { getArabicErrorMessage } from '@/lib/errors';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -162,11 +163,21 @@ function PaymentsContent() {
         c.status !== 'VOIDED'
     );
   const isPerLessonBlocked = isLockedPerLesson || hasPerLessonCharges;
+  const isSubscriptionWaived = !!selectedStudent?.charges?.some(
+    (c) =>
+      c.month === subMonth &&
+      c.type === 'SUBSCRIPTION' &&
+      c.status === 'WAIVED'
+  );
 
   // Record settlement payment (FR-PAY-01, BR-03, BR-24)
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudent) return;
+    if (selectedStudent.deletedAt) {
+      setError('لا يمكن تسجيل دفعة لطالب محذوف من السجل النشط');
+      return;
+    }
     if (selectedChargeIds.size === 0) {
       setError('يرجى تحديد بند رسوم واحد على الأقل للسداد');
       return;
@@ -200,8 +211,17 @@ function PaymentsContent() {
   const handleRecordSubscriptionPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudent) return;
+    if (selectedStudent.deletedAt) {
+      setError('لا يمكن تسجيل اشتراك لطالب محذوف من السجل النشط');
+      return;
+    }
     if (!subMonth) {
       setError('يرجى تحديد الشهر المراد سداد اشتراكه');
+      return;
+    }
+
+    if (isSubscriptionWaived) {
+      setError('تم إعفاء اشتراك هذا الشهر، ولا يمكن تسجيل سداد له أو إلغاء الإعفاء');
       return;
     }
 
@@ -231,8 +251,8 @@ function PaymentsContent() {
       setSearchQuery('');
       setSearchResults([]);
       setSubFee(null);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تسجيل سداد الاشتراك الشهري');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تسجيل سداد الاشتراك الشهري'));
     } finally {
       setIsSubmitting(false);
     }
@@ -245,7 +265,7 @@ function PaymentsContent() {
       setIsVoiding(true);
       setError(null);
       await api.post(`/payments/groups/${voidPaymentGroupId}/void`);
-      setSuccess('تم إلغاء الدفعة وإعادة الرسوم للحالة غير المدفوعة بنجاح');
+      setSuccess('تم إلغاء الدفعة وتحديث حالة الرسوم المرتبطة بها');
       setVoidPaymentGroupId(null);
       if (selectedStudent) loadStudentData(selectedStudent.id);
     } catch (err: any) {
@@ -256,7 +276,7 @@ function PaymentsContent() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Title */}
       <div>
         <h1 className="text-2xl font-extrabold text-gray-900">تسجيل المدفوعات والتحصيل</h1>
@@ -322,13 +342,18 @@ function PaymentsContent() {
           {/* Student Header Info */}
           <div className="bg-gradient-to-l from-slate-900 to-slate-800 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="font-mono text-sm bg-white/20 px-2.5 py-0.5 rounded-lg">
                   #{selectedStudent.studentNumber}
                 </span>
-                <h2 className="text-xl font-bold">{selectedStudent.fullName}</h2>
+                <h2 className="text-xl font-bold break-words">{selectedStudent.fullName}</h2>
+                {selectedStudent.deletedAt && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-bold">
+                    محذوف من السجل النشط
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-slate-300 mt-1">
+              <p className="text-xs text-slate-300 mt-1 break-words">
                 المستوى: {selectedStudent.currentLevel?.name || '-'} | هاتف ولي الأمر: {selectedStudent.guardianPhone || 'غير مسجل'}
               </p>
             </div>
@@ -341,12 +366,18 @@ function PaymentsContent() {
             </div>
           </div>
 
+          {selectedStudent.deletedAt && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
+              هذا سجل تاريخي لطالب محذوف من السجل النشط؛ تسجيل دفعات أو اشتراكات جديدة غير متاح.
+            </div>
+          )}
+
           {/* Workflow Tabs: Settlement vs Standalone Subscription */}
-          <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2">
             <button
               type="button"
               onClick={() => setActiveTab('settlement')}
-              className={`px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
+              className={`flex-1 sm:flex-none px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 min-w-0 ${
                 activeTab === 'settlement'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
                   : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
@@ -359,7 +390,7 @@ function PaymentsContent() {
             <button
               type="button"
               onClick={() => setActiveTab('subscription')}
-              className={`px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
+              className={`flex-1 sm:flex-none px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 min-w-0 ${
                 activeTab === 'subscription'
                   ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20'
                   : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
@@ -372,7 +403,7 @@ function PaymentsContent() {
 
           {activeTab === 'settlement' ? (
             /* Settlement Form */
-            <form onSubmit={handleRecordPayment} className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-6">
+            <form onSubmit={handleRecordPayment} className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
                   <Receipt className="w-5 h-5 text-blue-600" />
@@ -380,7 +411,7 @@ function PaymentsContent() {
                 </h3>
 
                 {/* Received On Date */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Calendar className="w-4 h-4 text-gray-500" />
                   <label className="text-xs font-bold text-gray-700">تاريخ الاستلام:</label>
                   <input
@@ -399,7 +430,7 @@ function PaymentsContent() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="overflow-x-auto">
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-right text-sm">
                       <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                         <tr>
@@ -466,9 +497,56 @@ function PaymentsContent() {
                     </table>
                   </div>
 
+                  <div className="md:hidden space-y-3">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedChargeIds(
+                            selectedChargeIds.size === unpaidCharges.length
+                              ? new Set()
+                              : new Set(unpaidCharges.map((charge) => charge.id))
+                          )
+                        }
+                        className="text-xs font-bold text-blue-700 px-3 py-2 rounded-lg bg-blue-50"
+                      >
+                        {selectedChargeIds.size === unpaidCharges.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
+                      </button>
+                    </div>
+                    {unpaidCharges.map((charge) => (
+                      <label
+                        key={charge.id}
+                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${
+                          selectedChargeIds.has(charge.id)
+                            ? 'bg-blue-50 border-blue-200'
+                            : 'bg-white border-gray-200'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedChargeIds.has(charge.id)}
+                          onChange={() => handleToggleCharge(charge.id)}
+                          className="mt-1 w-4 h-4 shrink-0 text-blue-600 rounded-sm cursor-pointer"
+                        />
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono font-bold text-gray-800">{charge.month}</span>
+                            <span className="font-bold text-emerald-700 font-mono whitespace-nowrap">
+                              {formatEGP(charge.amount)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap justify-between gap-2 text-xs text-gray-500">
+                            <span>{charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}</span>
+                            <span>الاستحقاق: {charge.createdAt?.split('T')[0] || '-'}</span>
+                          </div>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+
                   {/* Summary & Submit */}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-gray-100">
-                    <div className="flex items-center gap-3 text-sm">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-4 border-t border-gray-100">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-sm">
                       <span className="text-gray-500">البنود المحددة:</span>
                       <span className="font-bold text-gray-900">{selectedChargeIds.size} بند</span>
                       <span className="text-gray-300">|</span>
@@ -480,7 +558,7 @@ function PaymentsContent() {
 
                     <button
                       type="submit"
-                      disabled={isSubmitting || selectedChargeIds.size === 0}
+                      disabled={isSubmitting || selectedChargeIds.size === 0 || !!selectedStudent.deletedAt}
                       className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md shadow-blue-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Check className="w-4 h-4" />
@@ -492,7 +570,7 @@ function PaymentsContent() {
             </form>
           ) : (
             /* Standalone Monthly Subscription Form (SRS v2.0) */
-            <form onSubmit={handleRecordSubscriptionPayment} className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-6">
+            <form onSubmit={handleRecordSubscriptionPayment} className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-6">
               <div className="border-b border-gray-100 pb-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-emerald-600" />
@@ -513,6 +591,12 @@ function PaymentsContent() {
                     طريقة المحاسبة لهذا الطالب مسجلة ومقفلة بنظام <strong>(الحصة الواحدة)</strong> لهذا الشهر لوجود حضور أو رسوم حصص مسجلة مسبقاً.
                     ولا يمكن تسجيل اشتراك شهري لنفس الشهر. (ملاحظة: إذا كان هناك استثناء، يمكن للمدير فقط إعادة ضبط طريقة الدفع للشهر من صفحة ملف الطالب).
                   </p>
+                </div>
+              )}
+
+              {isSubscriptionWaived && (
+                <div role="alert" className="p-4 bg-purple-50 border border-purple-200 rounded-2xl text-purple-900 text-sm">
+                  تم إعفاء اشتراك شهر ({subMonth})؛ لن يظهر هذا الشهر كرسوم قابلة للسداد، ولا يمكن إلغاء الإعفاء من شاشة السداد.
                 </div>
               )}
 
@@ -540,7 +624,7 @@ function PaymentsContent() {
                 </div>
               </div>
 
-              {subFee && (
+              {subFee && !isSubscriptionWaived && (
                 <div className={`p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border ${
                   isPerLessonBlocked
                     ? 'bg-gray-50 border-gray-200'
@@ -554,7 +638,7 @@ function PaymentsContent() {
                   </div>
                   <button
                     type="submit"
-                    disabled={isSubmitting || isPerLessonBlocked}
+                    disabled={isSubmitting || isPerLessonBlocked || !!selectedStudent.deletedAt}
                     className={`px-6 py-2.5 font-bold rounded-xl transition-all flex items-center gap-2 ${
                       isPerLessonBlocked
                         ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
@@ -587,7 +671,41 @@ function PaymentsContent() {
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="md:hidden p-4 space-y-3">
+              {!selectedStudent.paymentGroups?.length ? (
+                <div className="py-5 text-center text-gray-400 text-xs">لا توجد دفعات سابقة مسجلة</div>
+              ) : (
+                selectedStudent.paymentGroups.map((group) => (
+                  <div key={group.id} className="rounded-xl border border-gray-200 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-gray-700 text-sm">{group.receivedOn}</span>
+                      <span className="font-bold text-emerald-600 font-mono whitespace-nowrap">
+                        {formatEGP(group.totalAmount)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                      <span>{group.recordedBy?.name || group.user?.name || '-'}</span>
+                      {group.isVoided ? (
+                        <span className="px-2 py-0.5 rounded-full font-bold bg-gray-100 text-gray-500 line-through">ملغاة</span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-700">مؤكدة</span>
+                      )}
+                    </div>
+                    {isAdmin && !group.isVoided && (
+                      <button
+                        type="button"
+                        onClick={() => setVoidPaymentGroupId(group.id)}
+                        className="w-full text-xs text-red-700 font-bold px-3 py-2 bg-red-50 rounded-lg"
+                      >
+                        إلغاء الدفعة
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-right text-sm">
                 <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                   <tr>
@@ -656,7 +774,7 @@ function PaymentsContent() {
       <ConfirmModal
         isOpen={!!voidPaymentGroupId}
         title="إلغاء دفعة مسددة"
-        message="هل أنت متأكد من إلغاء هذه الدفعة ككل؟ سيتم إلغاء سجلات السداد المرتبطة بها وإعادة الرسوم إلى حالة غير مدفوعة."
+        message="هل أنت متأكد من إلغاء هذه الدفعة ككل؟ ستتغير حالة الرسوم المرتبطة وفق شهر الاستحقاق."
         confirmText="تأكيد الإلغاء"
         isDanger={true}
         isLoading={isVoiding}

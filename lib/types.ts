@@ -68,6 +68,7 @@ export interface StudentStatusHistory {
   id: string;
   studentId: string;
   status: StudentStatus;
+  deletedAt?: string | null;
   effectiveDate: string;
 }
 
@@ -157,6 +158,7 @@ export interface StudentAttendanceReport {
     id: string;
     studentNumber: number;
     fullName: string;
+    deletedAt?: string | null;
     levelName?: string;
     subjectName?: string;
     combination?: string;
@@ -183,6 +185,7 @@ export interface Student {
   school?: string | null;
   notes?: string | null;
   status: StudentStatus;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   currentLevel?: Level | null;
@@ -197,6 +200,7 @@ export interface Student {
   paymentGroups?: PaymentGroup[];
   billingStates?: MonthlyBillingState[];
   monthlyBillingState?: MonthlyBillingState | null;
+  hasWaivedSubscriptionCharge?: boolean;
   outstandingBalance?: number;
   totalCharged?: number;
   totalPaid?: number;

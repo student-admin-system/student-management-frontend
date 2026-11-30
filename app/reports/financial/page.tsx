@@ -21,6 +21,7 @@ interface SummaryItem {
   subjectName: string;
   levelId: string;
   levelName: string;
+  archivedStudentsCount: number;
   charged: string;
   collected: string;
   waived: string;
@@ -63,6 +64,7 @@ export default function FinancialSummaryPage() {
     const headers = [
       'المادة',
       'المستوى',
+      'طلاب محذوفون من السجل النشط',
       'المبالغ المفروضة (Charged)',
       'المبالغ المحصلة (Collected)',
       'المبالغ المعفاة (Waived)',
@@ -72,6 +74,7 @@ export default function FinancialSummaryPage() {
     const rows = summaryList.map((s) => [
       s.subjectName,
       s.levelName,
+      s.archivedStudentsCount,
       s.charged,
       s.collected,
       s.waived,
@@ -188,6 +191,11 @@ export default function FinancialSummaryPage() {
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-gray-700 text-xs">
                       {item.levelName}
+                      {item.archivedStudentsCount > 0 && (
+                        <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                          يتضمن {item.archivedStudentsCount} طالباً محذوفاً
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-gray-900">
                       {formatEGP(item.charged)}

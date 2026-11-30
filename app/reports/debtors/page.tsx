@@ -8,6 +8,8 @@ import { Subject, Level } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
+import { ConfirmModal } from '@/components/ConfirmModal';
+import { getArabicErrorMessage } from '@/lib/errors';
 import {
   Users,
   Download,
@@ -21,6 +23,7 @@ interface DebtorItem {
   studentId: string;
   studentNumber: number;
   fullName: string;
+  deletedAt?: string | null;
   guardianPhone?: string | null;
   studentPhone?: string | null;
   levelId?: string | null;
@@ -28,10 +31,11 @@ interface DebtorItem {
   totalUnpaid: string;
   oldestUnpaidMonth?: string | null;
   unpaidChargesCount: number;
+  unpaidCharges: Array<{ id: string; billedMonth: string; amount: string }>;
 }
 
 export default function DebtorsReportPage() {
-  useProtected(true); // Admin only
+  useProtected();
 
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
@@ -40,6 +44,13 @@ export default function DebtorsReportPage() {
   const [debtors, setDebtors] = useState<DebtorItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [waiveTarget, setWaiveTarget] = useState<{
+    id: string;
+    billedMonth: string;
+    amount: string;
+  } | null>(null);
+  const [isWaiving, setIsWaiving] = useState(false);
 
   // Load subjects & levels
   useEffect(() => {
@@ -65,8 +76,8 @@ export default function DebtorsReportPage() {
 
       const data = await api.get<DebtorItem[]>(`/reports/debtors?${params.toString()}`);
       setDebtors(data || []);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل قائمة المدينين');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تحميل قائمة المدينين'));
     } finally {
       setIsLoading(false);
     }
@@ -76,6 +87,23 @@ export default function DebtorsReportPage() {
     fetchDebtors();
   }, [fetchDebtors]);
 
+  const handleWaiveCharge = async () => {
+    if (!waiveTarget) return;
+    try {
+      setIsWaiving(true);
+      setError(null);
+      setSuccess(null);
+      await api.post(`/charges/${waiveTarget.id}/waive`);
+      setWaiveTarget(null);
+      setSuccess('تم إعفاء الرسم واستبعاده من المبلغ المستحق');
+      await fetchDebtors();
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
+    } finally {
+      setIsWaiving(false);
+    }
+  };
+
   const activeSubject = subjects.find((s) => s.id === selectedSubjectId);
   const availableLevels = activeSubject?.levels || [];
 
@@ -83,6 +111,7 @@ export default function DebtorsReportPage() {
     const headers = [
       'رقم الطالب',
       'اسم الطالب',
+      'حالة الطالب',
       'المستوى والمادة',
       'إجمالي المبلغ المستحق',
       'أقدم شهر غير مسدد',
@@ -94,6 +123,7 @@ export default function DebtorsReportPage() {
     const rows = debtors.map((d) => [
       d.studentNumber,
       d.fullName,
+      d.deletedAt ? 'محذوف من السجل النشط' : 'نشط',
       d.levelName || '-',
       d.totalUnpaid,
       d.oldestUnpaidMonth || '-',
@@ -135,6 +165,7 @@ export default function DebtorsReportPage() {
       </div>
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
+      {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
       {/* KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -241,6 +272,11 @@ export default function DebtorsReportPage() {
                       >
                         {d.fullName}
                       </Link>
+                      {d.deletedAt && (
+                        <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                          محذوف من السجل النشط
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-gray-600 text-xs">
                       {d.levelName || '-'}
@@ -262,12 +298,26 @@ export default function DebtorsReportPage() {
                       )}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <Link
-                        href={`/payments?studentId=${d.studentId}`}
-                        className="inline-flex items-center gap-1 px-3 py-1 bg-teal-50 text-teal-700 hover:bg-teal-100 rounded-lg text-xs font-bold transition-colors"
-                      >
-                        سداد الدفعة
-                      </Link>
+                      <div className="flex flex-col items-center gap-2 min-w-36">
+                        {d.unpaidCharges.map((charge) => (
+                          <button
+                            key={charge.id}
+                            type="button"
+                            onClick={() => setWaiveTarget(charge)}
+                            className="inline-flex max-w-full items-center justify-center px-2.5 py-1 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg text-xs font-bold transition-colors"
+                          >
+                            إعفاء {charge.billedMonth} ({formatEGP(charge.amount)})
+                          </button>
+                        ))}
+                        {!d.deletedAt && (
+                          <Link
+                            href={`/payments?studentId=${d.studentId}`}
+                            className="inline-flex items-center gap-1 px-3 py-1 bg-teal-50 text-teal-700 hover:bg-teal-100 rounded-lg text-xs font-bold transition-colors"
+                          >
+                            سداد الدفعة
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -276,6 +326,21 @@ export default function DebtorsReportPage() {
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={!!waiveTarget}
+        title="إعفاء من الرسوم"
+        message={
+          waiveTarget
+            ? `هل تريد إعفاء الطالب من رسم شهر (${waiveTarget.billedMonth}) بقيمة ${formatEGP(waiveTarget.amount)}؟ سيُستبعد الرسم من الرصيد المستحق.`
+            : ''
+        }
+        confirmText="تأكيد الإعفاء"
+        isDanger={false}
+        isLoading={isWaiving}
+        onConfirm={handleWaiveCharge}
+        onCancel={() => setWaiveTarget(null)}
+      />
     </div>
   );
 }

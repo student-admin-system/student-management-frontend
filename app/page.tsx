@@ -31,7 +31,7 @@ interface DashboardStats {
 }
 
 export default function DashboardPage() {
-  const { user, isAdmin, isAssistant } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { isLoading: isAuthLoading } = useProtected();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,7 +143,7 @@ export default function DashboardPage() {
           <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-gray-500 font-medium text-sm">
-                {isAdmin ? 'إجمالي حضور اليوم' : 'حضور سجلته اليوم'}
+                إجمالي حضور اليوم
               </span>
               <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl">
                 <CalendarCheck className="w-6 h-6" />
@@ -170,7 +170,7 @@ export default function DashboardPage() {
           <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-gray-500 font-medium text-sm">
-                {isAdmin ? 'تحصيلات اليوم' : 'تحصيلات سجلتها اليوم'}
+                تحصيلات اليوم
               </span>
               <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
                 <Banknote className="w-6 h-6" />

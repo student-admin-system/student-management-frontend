@@ -8,6 +8,8 @@ import { api } from '@/lib/api';
 import { Student } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
+import { ConfirmModal } from '@/components/ConfirmModal';
+import { getArabicErrorMessage } from '@/lib/errors';
 import {
   FileText,
   Search,
@@ -31,6 +33,8 @@ function StatementReportContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [printDate, setPrintDate] = useState('');
+  const [waiveTarget, setWaiveTarget] = useState<{ id: string; month: string } | null>(null);
+  const [isWaiving, setIsWaiving] = useState(false);
 
   useEffect(() => {
     setPrintDate(new Date().toISOString().split('T')[0]);
@@ -83,8 +87,23 @@ function StatementReportContent() {
     window.print();
   };
 
+  const handleWaiveCharge = async () => {
+    if (!waiveTarget || !student) return;
+    try {
+      setIsWaiving(true);
+      setError(null);
+      await api.post(`/charges/${waiveTarget.id}/waive`);
+      setWaiveTarget(null);
+      await loadStudent(student.id);
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
+    } finally {
+      setIsWaiving(false);
+    }
+  };
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Non-printable Controls */}
       <div className="print:hidden space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -137,13 +156,13 @@ function StatementReportContent() {
                     setSearchResults([]);
                     loadStudent(stu.id);
                   }}
-                  className="w-full text-right p-3 hover:bg-blue-50/50 flex items-center justify-between text-xs transition-colors"
+                  className="w-full text-right p-3 hover:bg-blue-50/50 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span className="font-mono font-bold text-gray-600">
                       #{stu.studentNumber}
                     </span>
-                    <span className="font-bold text-gray-900">{stu.fullName}</span>
+                    <span className="font-bold text-gray-900 break-words">{stu.fullName}</span>
                   </div>
                   <span className="text-blue-600 font-bold">عرض الكشف ←</span>
                 </button>
@@ -160,9 +179,9 @@ function StatementReportContent() {
           <span>جاري تجهيز كشف الحساب...</span>
         </div>
       ) : student ? (
-        <div className="bg-white p-8 sm:p-12 rounded-3xl border border-gray-200 shadow-xs print:border-none print:shadow-none print:p-0 space-y-8">
+        <div className="bg-white p-4 sm:p-8 lg:p-12 rounded-3xl border border-gray-200 shadow-xs print:border-none print:shadow-none print:p-0 space-y-8">
           {/* Header */}
-          <div className="flex justify-between items-start border-b border-gray-200 pb-6">
+          <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-4 border-b border-gray-200 pb-6">
             <div>
               <h2 className="text-2xl font-black text-gray-900">كشف حساب طالب</h2>
               <p className="text-xs text-gray-500 mt-1 font-mono">
@@ -174,11 +193,16 @@ function StatementReportContent() {
               <div className="text-xl font-black text-blue-600">
                 #{student.studentNumber}
               </div>
+              {student.deletedAt && (
+                <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold font-sans">
+                  محذوف من السجل النشط
+                </span>
+              )}
             </div>
           </div>
 
           {/* Student Info Box */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 bg-gray-50 rounded-2xl text-xs print:bg-white print:border print:border-gray-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 bg-gray-50 rounded-2xl text-xs print:bg-white print:border print:border-gray-200">
             <div>
               <span className="text-gray-400 block mb-0.5">اسم الطالب:</span>
               <span className="font-bold text-gray-900 text-sm">{student.fullName}</span>
@@ -201,10 +225,18 @@ function StatementReportContent() {
                 {student.guardianPhone || '-'}
               </span>
             </div>
+            {student.deletedAt && (
+              <div>
+                <span className="text-gray-400 block mb-0.5">حالة السجل:</span>
+                <span className="inline-block px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">
+                  محذوف من السجل النشط
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Financial Summary */}
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-center">
             <div className="p-4 rounded-2xl bg-gray-50 border border-gray-100">
               <span className="text-xs text-gray-500 block mb-1">إجمالي الرسوم</span>
               <span className="text-xl font-black text-gray-900 font-mono">
@@ -231,45 +263,59 @@ function StatementReportContent() {
               <Receipt className="w-4 h-4 text-blue-600" />
               <span>الرسوم والمستحقات</span>
             </h3>
+            <div className="overflow-x-auto">
             <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
-                  <th className="py-2.5 px-3">الشهر</th>
-                  <th className="py-2.5 px-3">نوع الرسم</th>
-                  <th className="py-2.5 px-3">المبلغ</th>
-                  <th className="py-2.5 px-3">المصدر</th>
-                  <th className="py-2.5 px-3">الحالة</th>
+                  <th className="py-2.5 px-2 sm:px-3">الشهر</th>
+                  <th className="py-2.5 px-2 sm:px-3 hidden sm:table-cell print:table-cell">نوع الرسم</th>
+                  <th className="py-2.5 px-2 sm:px-3">المبلغ</th>
+                  <th className="py-2.5 px-2 sm:px-3 hidden md:table-cell print:table-cell">المصدر</th>
+                  <th className="py-2.5 px-2 sm:px-3">الحالة</th>
+                  <th className="py-2.5 px-2 sm:px-3 print:hidden">إجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {!student.charges || student.charges.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-4 text-center text-gray-400">
+                    <td colSpan={6} className="py-4 text-center text-gray-400">
                       لا توجد رسوم مسجلة
                     </td>
                   </tr>
                 ) : (
                   student.charges.map((c) => (
                     <tr key={c.id}>
-                      <td className="py-2 px-3 font-mono font-semibold">{c.month}</td>
-                      <td className="py-2 px-3">
+                      <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">{c.month}</td>
+                      <td className="py-2 px-2 sm:px-3 print:hidden hidden sm:table-cell">
                         {c.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
                       </td>
-                      <td className="py-2 px-3 font-bold font-mono">{formatEGP(c.amount)}</td>
-                      <td className="py-2 px-3">
+                      <td className="py-2 px-2 sm:px-3 font-bold font-mono whitespace-nowrap">{formatEGP(c.amount)}</td>
+                      <td className="py-2 px-2 sm:px-3 hidden md:table-cell print:table-cell">
                         {c.source === 'ATTENDANCE' ? 'حضور حصة' : 'تأكيد شهري'}
                       </td>
-                      <td className="py-2 px-3 font-bold">
+                      <td className="py-2 px-2 sm:px-3 font-bold whitespace-nowrap">
                         {c.status === 'PAID' && <span className="text-green-700">مسدد</span>}
                         {c.status === 'UNPAID' && <span className="text-rose-600">غير مسدد</span>}
                         {c.status === 'WAIVED' && <span className="text-purple-600">معفى</span>}
                         {c.status === 'VOIDED' && <span className="text-gray-400 line-through">ملغي</span>}
+                      </td>
+                      <td className="py-2 px-2 sm:px-3">
+                        {c.status === 'UNPAID' && (
+                          <button
+                            type="button"
+                            onClick={() => setWaiveTarget({ id: c.id, month: c.month })}
+                            className="whitespace-nowrap px-2 py-1 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 font-bold"
+                          >
+                            إعفاء
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Payments Table */}
@@ -278,13 +324,14 @@ function StatementReportContent() {
               <Banknote className="w-4 h-4 text-emerald-600" />
               <span>المدفوعات المسددة</span>
             </h3>
+            <div className="overflow-x-auto">
             <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
-                  <th className="py-2.5 px-3">تاريخ الاستلام</th>
-                  <th className="py-2.5 px-3">المبلغ الإجمالي</th>
-                  <th className="py-2.5 px-3">المستلم</th>
-                  <th className="py-2.5 px-3">الحالة</th>
+                  <th className="py-2.5 px-2 sm:px-3">تاريخ الاستلام</th>
+                  <th className="py-2.5 px-2 sm:px-3">المبلغ الإجمالي</th>
+                  <th className="py-2.5 px-2 sm:px-3 hidden sm:table-cell">المستلم</th>
+                  <th className="py-2.5 px-2 sm:px-3">الحالة</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -297,12 +344,12 @@ function StatementReportContent() {
                 ) : (
                   student.paymentGroups.map((p) => (
                     <tr key={p.id}>
-                      <td className="py-2 px-3 font-mono font-semibold">{p.receivedOn}</td>
-                      <td className="py-2 px-3 font-bold text-emerald-700 font-mono">
+                      <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">{p.receivedOn}</td>
+                      <td className="py-2 px-2 sm:px-3 font-bold text-emerald-700 font-mono whitespace-nowrap">
                         {formatEGP(p.totalAmount)}
                       </td>
-                      <td className="py-2 px-3">{p.recordedBy?.name || p.user?.name || '-'}</td>
-                      <td className="py-2 px-3 font-bold">
+                      <td className="py-2 px-2 sm:px-3 hidden sm:table-cell">{p.recordedBy?.name || p.user?.name || '-'}</td>
+                      <td className="py-2 px-2 sm:px-3 font-bold whitespace-nowrap">
                         {p.isVoided ? (
                           <span className="text-gray-400 line-through">ملغاة</span>
                         ) : (
@@ -314,6 +361,7 @@ function StatementReportContent() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Attendance Table */}
@@ -322,13 +370,14 @@ function StatementReportContent() {
               <Calendar className="w-4 h-4 text-purple-600" />
               <span>سجل الحضور</span>
             </h3>
+            <div className="overflow-x-auto">
             <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
-                  <th className="py-2.5 px-3">تاريخ الحصة</th>
-                  <th className="py-2.5 px-3">المستوى</th>
-                  <th className="py-2.5 px-3">المسؤول</th>
-                  <th className="py-2.5 px-3">الحالة</th>
+                  <th className="py-2.5 px-2 sm:px-3">تاريخ الحصة</th>
+                  <th className="py-2.5 px-2 sm:px-3 hidden sm:table-cell">المستوى</th>
+                  <th className="py-2.5 px-2 sm:px-3 hidden md:table-cell">المسؤول</th>
+                  <th className="py-2.5 px-2 sm:px-3">الحالة</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -341,12 +390,12 @@ function StatementReportContent() {
                 ) : (
                   student.attendances.map((a) => (
                     <tr key={a.id}>
-                      <td className="py-2 px-3 font-mono font-semibold">
+                      <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">
                         {a.lesson?.date}
                       </td>
-                      <td className="py-2 px-3">{a.lesson?.level?.name || '-'}</td>
-                      <td className="py-2 px-3">{a.recordedBy?.name || a.user?.name || '-'}</td>
-                      <td className="py-2 px-3 font-bold">
+                      <td className="py-2 px-2 sm:px-3 hidden sm:table-cell">{a.lesson?.level?.name || '-'}</td>
+                      <td className="py-2 px-2 sm:px-3 hidden md:table-cell">{a.recordedBy?.name || a.user?.name || '-'}</td>
+                      <td className="py-2 px-2 sm:px-3 font-bold whitespace-nowrap">
                         {a.isVoided ? (
                           <span className="text-gray-400 line-through">ملغي</span>
                         ) : (
@@ -358,6 +407,7 @@ function StatementReportContent() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       ) : (
@@ -365,6 +415,20 @@ function StatementReportContent() {
           يرجى البحث واختيار طالب لعرض كشف حسابه المفصل
         </div>
       )}
+      <ConfirmModal
+        isOpen={!!waiveTarget}
+        title="إعفاء من الرسوم"
+        message={
+          waiveTarget
+            ? `هل تريد إعفاء الطالب من رسوم شهر (${waiveTarget.month})؟ سيتم استبعاد الرسم من الرصيد المستحق.`
+            : ''
+        }
+        confirmText="تأكيد الإعفاء"
+        isDanger={false}
+        isLoading={isWaiving}
+        onConfirm={handleWaiveCharge}
+        onCancel={() => setWaiveTarget(null)}
+      />
     </div>
   );
 }

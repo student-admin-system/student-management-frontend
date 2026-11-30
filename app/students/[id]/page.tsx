@@ -37,6 +37,7 @@ import {
 
 function StudentDetailContent() {
   const { user, isAdmin } = useAuth();
+  const canManageFinancial = isAdmin || user?.role === 'ASSISTANT';
   useProtected();
   const params = useParams();
   const router = useRouter();
@@ -86,6 +87,16 @@ function StudentDetailContent() {
   // Reopen monthly billing state (SRS v2.0 - Admin only)
   const [reopenMonth, setReopenMonth] = useState<string | null>(null);
   const [isReopening, setIsReopening] = useState(false);
+  const [billingMethodChange, setBillingMethodChange] = useState<{
+    month: string;
+    method: 'SUBSCRIPTION' | 'PER_LESSON';
+  } | null>(null);
+  const [isChangingBillingMethod, setIsChangingBillingMethod] = useState(false);
+  const currentCairoMonth = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date());
 
   const fetchStudent = useCallback(async () => {
     if (!studentId) return;
@@ -167,7 +178,7 @@ function StudentDetailContent() {
     }
   };
 
-  // Handle Delete Student Permanently (BR-23 / D3)
+  // Soft-delete the student while retaining all historical records.
   const handleDeleteStudent = async () => {
     if (!student) return;
     if (deleteConfirmationText.trim() !== student.fullName.trim()) {
@@ -192,7 +203,7 @@ function StudentDetailContent() {
       setIsVoidingPayment(true);
       setError(null);
       await api.post(`/payments/groups/${voidPaymentGroupId}/void`);
-      setSuccess('تم إلغاء سداد الدفعة بنجاح وإعادة الرسوم للحالة غير المدفوعة');
+      setSuccess('تم إلغاء الدفعة وتحديث حالة الرسوم المرتبطة بها');
       setVoidPaymentGroupId(null);
       fetchStudent();
     } catch (err: any) {
@@ -236,6 +247,29 @@ function StudentDetailContent() {
       setError(getArabicErrorMessage(err, 'تعذر إعادة ضبط طريقة الدفع'));
     } finally {
       setIsReopening(false);
+    }
+  };
+
+  const handleChangeBillingMethod = async () => {
+    if (!billingMethodChange || !studentId) return;
+    try {
+      setIsChangingBillingMethod(true);
+      setError(null);
+      await api.patch('/billing/method', {
+        studentId,
+        method: billingMethodChange.method,
+      });
+      setSuccess(
+        billingMethodChange.method === 'SUBSCRIPTION'
+          ? 'تم تغيير طريقة المحاسبة إلى اشتراك شهري آجل لهذا الشهر'
+          : 'تم تغيير طريقة المحاسبة إلى نظام الحصة لهذا الشهر'
+      );
+      setBillingMethodChange(null);
+      fetchStudent();
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تغيير طريقة المحاسبة الشهرية'));
+    } finally {
+      setIsChangingBillingMethod(false);
     }
   };
 
@@ -286,6 +320,11 @@ function StudentDetailContent() {
                   غير نشط
                 </span>
               )}
+              {student.deletedAt && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                  محذوف من السجل النشط
+                </span>
+              )}
             </div>
             <p className="text-xs text-gray-500 mt-1">
               تاريخ الالتحاق: <span className="font-semibold text-gray-700">{student.enrollmentDate}</span>
@@ -303,15 +342,17 @@ function StudentDetailContent() {
             <span>كشف حساب الطالب</span>
           </Link>
 
-          <Link
-            href={`/payments?studentId=${student.id}`}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
-          >
-            <CreditCard className="w-4 h-4" />
-            <span>تسجيل دفعة</span>
-          </Link>
+          {!student.deletedAt && (
+            <Link
+              href={`/payments?studentId=${student.id}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
+            >
+              <CreditCard className="w-4 h-4" />
+              <span>تسجيل دفعة</span>
+            </Link>
+          )}
 
-          {isAdmin && (
+          {isAdmin && !student.deletedAt && (
             <>
               <button
                 type="button"
@@ -353,7 +394,7 @@ function StudentDetailContent() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
-                <span>حذف نهائي</span>
+                <span>حذف من السجل النشط</span>
               </button>
             </>
           )}
@@ -438,7 +479,7 @@ function StudentDetailContent() {
       {/* Monthly Billing States & Reopen Month (SRS v2.0 - Admin Only) */}
       {student.billingStates && student.billingStates.length > 0 && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-gray-900 flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-indigo-600" />
               <span>طريقة المحاسبة الشهرية وحالة القفل</span>
@@ -449,21 +490,21 @@ function StudentDetailContent() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
+            <table className="w-full text-right text-xs sm:text-sm">
               <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                 <tr>
-                  <th className="py-3 px-4">الشهر</th>
-                  <th className="py-3 px-4">طريقة المحاسبة المعتمدة</th>
-                  <th className="py-3 px-4">الحالة</th>
-                  <th className="py-3 px-4">تاريخ الاعتماد</th>
-                  {isAdmin && <th className="py-3 px-4 text-center">إجراءات المدير</th>}
+                  <th className="py-3 px-2 sm:px-4">الشهر</th>
+                  <th className="py-3 px-2 sm:px-4">طريقة المحاسبة المعتمدة</th>
+                  <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">الحالة</th>
+                  <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">تاريخ الاعتماد</th>
+                  {canManageFinancial && <th className="py-3 px-2 sm:px-4 text-center">إجراءات</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {student.billingStates.map((st) => (
                   <tr key={st.id} className="hover:bg-gray-50/50">
-                    <td className="py-3 px-4 font-mono font-bold text-gray-800">{st.month}</td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-2 sm:px-4 font-mono font-bold text-gray-800">{st.month}</td>
+                    <td className="py-3 px-2 sm:px-4">
                       {st.method === 'SUBSCRIPTION' || (st as any).billingMethod === 'SUBSCRIPTION' ? (
                         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                           اشتراك شهري
@@ -474,7 +515,7 @@ function StudentDetailContent() {
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-2 sm:px-4 hidden sm:table-cell">
                       {st.isConfirmed ? (
                         <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold">
                           مقفل ومؤكد
@@ -485,22 +526,49 @@ function StudentDetailContent() {
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-xs text-gray-500">
+                    <td className="py-3 px-2 sm:px-4 text-xs text-gray-500 hidden lg:table-cell">
                       {st.confirmedAt?.split('T')[0] || '-'}
                     </td>
-                    {isAdmin && (
-                      <td className="py-3 px-4 text-center">
-                        {st.isConfirmed && (
-                          <button
-                            type="button"
-                            onClick={() => setReopenMonth(st.month)}
-                            className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:text-indigo-900 font-bold px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer"
-                            title="إعادة ضبط طريقة الدفع للشهر وإلغاء الرسوم غير المسددة"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>إعادة ضبط طريقة الدفع (Reopen)</span>
-                          </button>
-                        )}
+                    {canManageFinancial && (
+                      <td className="py-3 px-2 sm:px-4 text-center">
+                        <div className="flex flex-wrap justify-center gap-1 sm:gap-2">
+                          {!student.deletedAt && st.month === currentCairoMonth && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={st.method === 'SUBSCRIPTION' || isChangingBillingMethod}
+                                onClick={() =>
+                                  setBillingMethodChange({ month: st.month, method: 'SUBSCRIPTION' })
+                                }
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-40"
+                              >
+                                شهري
+                              </button>
+                              <button
+                                type="button"
+                                disabled={st.method === 'PER_LESSON' || isChangingBillingMethod}
+                                onClick={() =>
+                                  setBillingMethodChange({ month: st.month, method: 'PER_LESSON' })
+                                }
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-40"
+                              >
+                                بالحصة
+                              </button>
+                            </>
+                          )}
+                          {isAdmin && !student.deletedAt && st.isConfirmed && (
+                            <button
+                              type="button"
+                              onClick={() => setReopenMonth(st.month)}
+                              className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:text-indigo-900 font-bold px-2 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer"
+                              title="إعادة ضبط طريقة الدفع للشهر وإلغاء الرسوم غير المسددة"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">إعادة ضبط طريقة الدفع (Reopen)</span>
+                              <span className="sm:hidden">إعادة الضبط</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -512,7 +580,7 @@ function StudentDetailContent() {
       )}
 
       {/* Student Attendance Report (SRS v2.0 - Summary cards & chronological held lessons) */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden space-y-4 p-6">
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden space-y-4 p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-4">
           <h3 className="font-bold text-gray-900 flex items-center gap-2">
             <Calendar className="w-5 h-5 text-blue-600" />
@@ -554,11 +622,11 @@ function StudentDetailContent() {
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
-                <th className="py-3 px-4">تاريخ الحصة</th>
-                <th className="py-3 px-4">رقم الحصة بالشهر</th>
-                <th className="py-3 px-4">المستوى والمادة</th>
-                <th className="py-3 px-4">المسؤول عن التسجيل</th>
-                <th className="py-3 px-4">حالة الحضور</th>
+                <th className="py-3 px-2 sm:px-4">تاريخ الحصة</th>
+                <th className="py-3 px-2 sm:px-4 hidden md:table-cell">رقم الحصة بالشهر</th>
+                <th className="py-3 px-2 sm:px-4">المستوى والمادة</th>
+                <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">المسؤول عن التسجيل</th>
+                <th className="py-3 px-2 sm:px-4">حالة الحضور</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -579,21 +647,21 @@ function StudentDetailContent() {
                   const recorder = rec.recordedBy?.name ?? (typeof rec.recordedBy === 'string' ? rec.recordedBy : '-');
                   return (
                     <tr key={rec.lessonId} className="hover:bg-gray-50/50">
-                      <td className="py-3 px-4 font-semibold text-gray-700 font-mono">
+                      <td className="py-3 px-2 sm:px-4 font-semibold text-gray-700 font-mono whitespace-nowrap">
                         {rec.date}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-2 sm:px-4 hidden md:table-cell">
                         <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-black">
                           حصة رقم {lessonNum}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-xs text-gray-600">
+                      <td className="py-3 px-2 sm:px-4 text-xs text-gray-600 break-words">
                         {comboText}
                       </td>
-                      <td className="py-3 px-4 text-xs text-gray-500">
+                      <td className="py-3 px-2 sm:px-4 text-xs text-gray-500 hidden lg:table-cell">
                         {recorder}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-2 sm:px-4">
                         {rec.status === 'PRESENT' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                             <CheckCircle className="w-3.5 h-3.5" />
@@ -631,12 +699,12 @@ function StudentDetailContent() {
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
-                <th className="py-3 px-4">الشهر</th>
-                <th className="py-3 px-4">النوع</th>
-                <th className="py-3 px-4">المبلغ</th>
-                <th className="py-3 px-4">المصدر</th>
-                <th className="py-3 px-4">الحالة</th>
-                {isAdmin && <th className="py-3 px-4 text-center">إجراءات</th>}
+                <th className="py-3 px-2 sm:px-4">الشهر</th>
+                <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">النوع</th>
+                <th className="py-3 px-2 sm:px-4">المبلغ</th>
+                <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">المصدر</th>
+                <th className="py-3 px-2 sm:px-4">الحالة</th>
+                {canManageFinancial && <th className="py-3 px-2 sm:px-4 text-center">إجراءات</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -649,19 +717,22 @@ function StudentDetailContent() {
               ) : (
                 student.charges.map((charge) => (
                   <tr key={charge.id} className="hover:bg-gray-50/50">
-                    <td className="py-3 px-4 font-mono font-semibold text-gray-700">
+                    <td className="py-3 px-2 sm:px-4 font-mono font-semibold text-gray-700">
                       {charge.month}
+                      <span className="block sm:hidden text-[10px] font-sans font-medium text-gray-500">
+                        {charge.type === 'SUBSCRIPTION' ? 'اشتراك' : 'حصة'}
+                      </span>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-2 sm:px-4 hidden sm:table-cell">
                       {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
                     </td>
-                    <td className="py-3 px-4 font-bold text-gray-900 font-mono">
+                    <td className="py-3 px-2 sm:px-4 font-bold text-gray-900 font-mono whitespace-nowrap">
                       {formatEGP(charge.amount)}
                     </td>
-                    <td className="py-3 px-4 text-xs text-gray-500">
+                    <td className="py-3 px-2 sm:px-4 text-xs text-gray-500 hidden lg:table-cell">
                       {charge.source === 'ATTENDANCE' ? 'حضور حصة' : 'تأكيد شهري'}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-2 sm:px-4">
                       {charge.status === 'PAID' && (
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
                           مدفوع
@@ -683,15 +754,15 @@ function StudentDetailContent() {
                         </span>
                       )}
                     </td>
-                    {isAdmin && (
-                      <td className="py-3 px-4 text-center">
+                    {canManageFinancial && (
+                      <td className="py-3 px-2 sm:px-4 text-center">
                         {charge.status === 'UNPAID' && (
                           <button
                             type="button"
                             onClick={() => setWaiveChargeId(charge.id)}
-                            className="text-xs text-purple-600 hover:text-purple-800 font-bold px-2 py-1 bg-purple-50 rounded-lg hover:bg-purple-100 cursor-pointer"
+                            className="text-[10px] sm:text-xs text-purple-600 hover:text-purple-800 font-bold px-2 py-1 bg-purple-50 rounded-lg hover:bg-purple-100 cursor-pointer whitespace-nowrap"
                           >
-                            إعفاء من الرسوم
+                            إعفاء
                           </button>
                         )}
                       </td>
@@ -720,12 +791,12 @@ function StudentDetailContent() {
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
-                <th className="py-3 px-4">تاريخ الاستلام</th>
-                <th className="py-3 px-4">إجمالي الدفعة</th>
-                <th className="py-3 px-4">المسؤول عن التسجيل</th>
-                <th className="py-3 px-4">الرسوم المسددة</th>
-                <th className="py-3 px-4">الحالة</th>
-                {isAdmin && <th className="py-3 px-4 text-center">إجراءات</th>}
+                <th className="py-3 px-2 sm:px-4">تاريخ الاستلام</th>
+                <th className="py-3 px-2 sm:px-4">إجمالي الدفعة</th>
+                <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">المسؤول عن التسجيل</th>
+                <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">الرسوم المسددة</th>
+                <th className="py-3 px-2 sm:px-4">الحالة</th>
+                {isAdmin && <th className="py-3 px-2 sm:px-4 text-center">إجراءات</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -738,19 +809,19 @@ function StudentDetailContent() {
               ) : (
                 student.paymentGroups.map((group) => (
                   <tr key={group.id} className="hover:bg-gray-50/50">
-                    <td className="py-3 px-4 font-semibold text-gray-700">
+                    <td className="py-3 px-2 sm:px-4 font-semibold text-gray-700 whitespace-nowrap">
                       {group.receivedOn}
                     </td>
-                    <td className="py-3 px-4 font-bold text-emerald-600 font-mono">
+                    <td className="py-3 px-2 sm:px-4 font-bold text-emerald-600 font-mono whitespace-nowrap">
                       {formatEGP(group.totalAmount)}
                     </td>
-                    <td className="py-3 px-4 text-xs text-gray-500">
+                    <td className="py-3 px-2 sm:px-4 text-xs text-gray-500 hidden lg:table-cell">
                       {group.recordedBy?.name || group.user?.name || '-'}
                     </td>
-                    <td className="py-3 px-4 text-xs text-gray-600">
+                    <td className="py-3 px-2 sm:px-4 text-xs text-gray-600 hidden sm:table-cell">
                       {group.payments?.length || 0} بنود رسوم
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-2 sm:px-4">
                       {group.isVoided ? (
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-500 line-through">
                           ملغاة
@@ -762,12 +833,12 @@ function StudentDetailContent() {
                       )}
                     </td>
                     {isAdmin && (
-                      <td className="py-3 px-4 text-center">
+                      <td className="py-3 px-2 sm:px-4 text-center">
                         {!group.isVoided && (
                           <button
                             type="button"
                             onClick={() => setVoidPaymentGroupId(group.id)}
-                            className="text-xs text-red-600 hover:text-red-800 font-bold px-2 py-1 bg-red-50 rounded-lg hover:bg-red-100 cursor-pointer"
+                            className="text-[10px] sm:text-xs text-red-600 hover:text-red-800 font-bold px-2 py-1 bg-red-50 rounded-lg hover:bg-red-100 cursor-pointer whitespace-nowrap"
                           >
                             إلغاء الدفعة
                           </button>
@@ -963,16 +1034,31 @@ function StudentDetailContent() {
         onCancel={() => setReopenMonth(null)}
       />
 
-      {/* Delete Confirmation Modal (BR-23 / D3) */}
+      <ConfirmModal
+        isOpen={!!billingMethodChange}
+        title="تغيير طريقة المحاسبة لهذا الشهر"
+        message={
+          billingMethodChange?.method === 'SUBSCRIPTION'
+            ? 'سيتم اعتماد الاشتراك الشهري برسوم مستحقة دون تحصيل الآن، وإلغاء رسوم الحصص لهذا الشهر وحذف دفعاتها المسجلة فقط. هل تريد المتابعة؟'
+            : 'سيتم اعتماد نظام الحصة وإلغاء الاشتراك الشهري غير المسدد لهذا الشهر، وإنشاء رسوم مستحقة للحصص التي لا تحمل رسوماً فعالة. هل تريد المتابعة؟'
+        }
+        confirmText="تأكيد التغيير"
+        isDanger={billingMethodChange?.method === 'SUBSCRIPTION'}
+        isLoading={isChangingBillingMethod}
+        onConfirm={handleChangeBillingMethod}
+        onCancel={() => setBillingMethodChange(null)}
+      />
+
+      {/* Soft-delete confirmation */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-red-200">
             <div className="flex items-center gap-3 text-red-600 mb-3">
               <AlertTriangle className="w-6 h-6" />
-              <h3 className="text-lg font-bold">حذف الطالب نهائياً (إجراء لا رجعة فيه)</h3>
+              <h3 className="text-lg font-bold">حذف الطالب من السجل النشط</h3>
             </div>
             <p className="text-xs text-gray-600 leading-relaxed mb-4">
-              وفقاً للمتطلب (BR-23)، هذا الإجراء سيحذف الطالب ({student.fullName}) نهائياً وكافة بياناته وسجلات الحضور والرسوم والمدفوعات، ولن يمكن استرجاعها إطلاقاً.
+              سيتم إخفاء الطالب ({student.fullName}) من قوائم الطلاب والحضور مع الاحتفاظ بكافة سجلات الحضور والرسوم والمدفوعات والتقارير التاريخية.
             </p>
             <div className="mb-4">
               <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -1000,7 +1086,7 @@ function StudentDetailContent() {
                 onClick={handleDeleteStudent}
                 className="px-5 py-2 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 text-sm disabled:opacity-40 cursor-pointer"
               >
-                {isDeleting ? 'جاري الحذف...' : 'حذف نهائي الآن'}
+                {isDeleting ? 'جاري الحذف...' : 'حذف من السجل النشط'}
               </button>
             </div>
           </div>
@@ -1011,7 +1097,7 @@ function StudentDetailContent() {
       <ConfirmModal
         isOpen={!!voidPaymentGroupId}
         title="إلغاء دفعة مسددة"
-        message="هل أنت متأكد من رغبتك في إلغاء هذه الدفعة ككل؟ سيتم إلغاء سجلات السداد المرتبطة بها وإعادة الرسوم إلى حالة غير مدفوعة."
+        message="هل أنت متأكد من رغبتك في إلغاء هذه الدفعة ككل؟ ستتغير حالة الرسوم المرتبطة وفق شهر الاستحقاق."
         confirmText="تأكيد الإلغاء"
         isDanger={true}
         isLoading={isVoidingPayment}

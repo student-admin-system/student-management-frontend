@@ -506,6 +506,11 @@ function AttendanceReportContent() {
                       #{studentReport.student.studentNumber}
                     </span>
                     <h2 className="text-xl font-bold">{studentReport.student.fullName}</h2>
+                    {studentReport.student.deletedAt && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-bold">
+                        محذوف من السجل النشط
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-blue-200 mt-1">
                     المستوى: {studentReport.student.combination || (studentReport.student.levelName ? `${studentReport.student.subjectName || ''} - ${studentReport.student.levelName}` : 'المستوى الحالي')}
@@ -599,6 +604,11 @@ function AttendanceReportContent() {
                               </td>
                               <td className="py-3 px-4 text-xs text-gray-600">
                                 {comboText}
+                                {studentReport.student.deletedAt && (
+                                  <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                                    محذوف من السجل النشط
+                                  </span>
+                                )}
                               </td>
                               <td className="py-3 px-4 text-xs text-gray-500">
                                 {recorder}

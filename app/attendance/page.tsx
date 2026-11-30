@@ -241,7 +241,7 @@ export default function AttendancePage() {
   const handleRecord = async (
     studentId: string,
     studentName: string,
-    billingAction?: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION'
+    billingAction?: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION'
   ) => {
     if (!subjectId || !levelId || !date) {
       setError('يرجى اختيار المادة الدراسية والمستوى والتاريخ أولاً');
@@ -281,6 +281,10 @@ export default function AttendancePage() {
         const amt = res.charge?.amount || effectiveFee?.subscriptionFee || '';
         billingInfo = `تم تثبيت نظام الاشتراك الشهري وسداد الاشتراك بالكامل (${formatEGP(amt)})`;
         isPaid = true;
+      } else if (res.billingResult === 'SUBSCRIPTION_UNPAID') {
+        const amt = res.charge?.amount || effectiveFee?.subscriptionFee || '';
+        billingInfo = `تم تسجيل الحضور وتثبيت اشتراك شهري آجل بقيمة ${formatEGP(amt)} دون تسجيل دفعة`;
+        isPaid = false;
       } else if (res.billingResult === 'CHARGE_CREATED') {
         const amt = res.charge?.amount || effectiveFee?.perLessonFee || '';
         billingInfo = `تم تسجيل الحضور بنظام الحصة - رسم الحصة مستحق لاحقاً (${formatEGP(amt)})`;
@@ -560,6 +564,7 @@ export default function AttendancePage() {
               const isSub = isConfirmed && method === 'SUBSCRIPTION';
               const isPerLesson = isConfirmed && method === 'PER_LESSON';
               const isUnconfirmed = !isConfirmed;
+              const isSubscriptionWaived = !!stu.hasWaivedSubscriptionCharge;
 
               const isSubmitting = submittingStudentId === stu.id;
 
@@ -583,7 +588,7 @@ export default function AttendancePage() {
                         {/* Billing status badge */}
                         {isSub && (
                           <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
-                            اشتراك شهري (مدفوع)
+                            {isSubscriptionWaived ? 'اشتراك الشهر معفى' : 'اشتراك شهري'}
                           </span>
                         )}
                         {isPerLesson && (
@@ -675,17 +680,36 @@ export default function AttendancePage() {
                           <span>حضور بدون دفع / آجل</span>
                         </button>
 
-                        {/* Option 3: Pay Subscription Now */}
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_SUBSCRIPTION')}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
-                          title="تثبيت نظام الاشتراك الشهري وسداد الاشتراك بالكامل الآن"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>دفع اشتراك الشهر ({formatEGP(effectiveFee?.subscriptionFee)})</span>
-                        </button>
+                        {isSubscriptionWaived ? (
+                          <div className="w-full rounded-xl border border-purple-200 bg-purple-50 p-3 text-xs font-semibold text-purple-900">
+                            اشتراك هذا الشهر معفى، ولا يمكن تسجيل سداد أو مطالبة جديدة له.
+                          </div>
+                        ) : (
+                          <>
+                            {/* Option 3: Pay Subscription Now */}
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_SUBSCRIPTION')}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                              title="تثبيت نظام الاشتراك الشهري وسداد الاشتراك بالكامل الآن"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>دفع اشتراك الشهر ({formatEGP(effectiveFee?.subscriptionFee)})</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => handleRecord(stu.id, stu.fullName, 'DEFER_SUBSCRIPTION')}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200 transition-all cursor-pointer disabled:opacity-50"
+                              title="تثبيت الاشتراك الشهري وتسجيله مستحقاً دون تحصيل الآن"
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>اشتراك شهري آجل ({formatEGP(effectiveFee?.subscriptionFee)})</span>
+                            </button>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
@@ -772,6 +796,11 @@ export default function AttendancePage() {
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-gray-900">
                         {att.student?.fullName}
+                        {att.student?.deletedAt && (
+                          <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                            محذوف من السجل النشط
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-gray-500">
                         {att.recordedBy?.name || att.user?.name || '-'}

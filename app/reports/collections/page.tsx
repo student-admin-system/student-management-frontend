@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
@@ -25,6 +24,7 @@ interface DailyCollectionItem {
     id: string;
     studentNumber: number;
     fullName: string;
+    deletedAt?: string | null;
   };
   recordedBy: {
     id: string;
@@ -34,7 +34,6 @@ interface DailyCollectionItem {
 }
 
 export default function DailyCollectionsPage() {
-  const { user, isAdmin } = useAuth();
   useProtected();
 
   const [date, setDate] = useState('');
@@ -76,6 +75,7 @@ export default function DailyCollectionsPage() {
     const headers = [
       'رقم الطالب',
       'اسم الطالب',
+      'حالة الطالب',
       'مبلغ السداد',
       'تاريخ الاستلام',
       'وقت التسجيل',
@@ -85,6 +85,7 @@ export default function DailyCollectionsPage() {
     const rows = payments.map((p) => [
       p.student?.studentNumber,
       p.student?.fullName,
+      p.student?.deletedAt ? 'محذوف من السجل النشط' : 'نشط',
       p.amount,
       p.receivedOn,
       new Date(p.entryTimestamp).toLocaleTimeString('ar-EG'),
@@ -95,7 +96,7 @@ export default function DailyCollectionsPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Title & Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -103,9 +104,7 @@ export default function DailyCollectionsPage() {
             تقرير التحصيلات اليومية
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {isAdmin
-              ? 'كشف بجميع المبالغ المحصلة في اليوم المحدد وهوية المستخدم المسجل'
-              : 'كشف بالمبالغ التي قمت بتحصيلها وتسجيلها في اليوم المحدد'}
+            كشف بجميع المبالغ المحصلة في اليوم المحدد وهوية المستخدم المسجل
           </p>
         </div>
 
@@ -124,7 +123,7 @@ export default function DailyCollectionsPage() {
 
       {/* Date Selector & Total KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center gap-3">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs flex flex-wrap items-center gap-3">
           <Calendar className="w-5 h-5 text-blue-600" />
           <label className="text-sm font-bold text-gray-800 shrink-0">تاريخ التحصيل:</label>
           <input
@@ -161,12 +160,12 @@ export default function DailyCollectionsPage() {
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
-                <th className="py-3 px-4">رقم الطالب</th>
-                <th className="py-3 px-4">اسم الطالب</th>
-                <th className="py-3 px-4">المبلغ المسدد</th>
-                <th className="py-3 px-4">تاريخ الاستلام</th>
-                <th className="py-3 px-4">وقت التسجيل</th>
-                <th className="py-3 px-4">المسؤول عن التسجيل</th>
+                <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">رقم الطالب</th>
+                <th className="py-3 px-2 sm:px-4">اسم الطالب</th>
+                <th className="py-3 px-2 sm:px-4">المبلغ المسدد</th>
+                <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">تاريخ الاستلام</th>
+                <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">وقت التسجيل</th>
+                <th className="py-3 px-2 sm:px-4 hidden md:table-cell">المسؤول عن التسجيل</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -185,27 +184,32 @@ export default function DailyCollectionsPage() {
               ) : (
                 payments.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50/50">
-                    <td className="py-3 px-4 font-mono font-bold text-gray-600">
+                    <td className="py-3 px-2 sm:px-4 font-mono font-bold text-gray-600 hidden sm:table-cell">
                       #{p.student?.studentNumber}
                     </td>
-                    <td className="py-3 px-4 font-bold text-gray-900">
+                    <td className="py-3 px-2 sm:px-4 font-bold text-gray-900 break-words">
                       <Link
                         href={`/students/${p.student?.id}`}
                         className="hover:text-blue-600 hover:underline"
                       >
                         {p.student?.fullName}
                       </Link>
+                      {p.student?.deletedAt && (
+                        <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                          محذوف من السجل النشط
+                        </span>
+                      )}
                     </td>
-                    <td className="py-3 px-4 font-mono font-bold text-emerald-600 text-base">
+                    <td className="py-3 px-2 sm:px-4 font-mono font-bold text-emerald-600 text-sm sm:text-base whitespace-nowrap">
                       {formatEGP(p.amount)}
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs text-gray-700">
+                    <td className="py-3 px-2 sm:px-4 font-mono text-xs text-gray-700 hidden sm:table-cell">
                       {p.receivedOn}
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs text-gray-500">
+                    <td className="py-3 px-2 sm:px-4 font-mono text-xs text-gray-500 hidden lg:table-cell">
                       {new Date(p.entryTimestamp).toLocaleTimeString('ar-EG')}
                     </td>
-                    <td className="py-3 px-4 text-xs text-gray-700">
+                    <td className="py-3 px-2 sm:px-4 text-xs text-gray-700 hidden md:table-cell">
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-gray-100">
                         <User className="w-3.5 h-3.5 text-gray-400" />
                         <span>{p.recordedBy?.name || '-'}</span>
