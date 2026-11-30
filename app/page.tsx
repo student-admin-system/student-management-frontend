@@ -14,7 +14,6 @@ import {
   Banknote,
   UserPlus,
   Users,
-  Receipt,
   FileBarChart,
   ArrowUpLeft,
 } from 'lucide-react';
@@ -74,7 +73,7 @@ export default function DashboardPage() {
           <span className="inline-block px-3 py-1 bg-white/20 rounded-full text-xs font-semibold backdrop-blur-xs mb-3">
             {isAdmin ? 'حساب مدير النظام' : 'حساب مساعد'}
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight break-words">
             مرحباً بك، {displayName}
           </h1>
           <p className="mt-2 text-blue-100 text-sm max-w-xl">
@@ -82,20 +81,20 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 min-w-0">
           <Link
             href="/attendance"
-            className="flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-5 py-3 rounded-2xl shadow-md transition-all text-sm"
+            className="flex min-w-0 flex-1 sm:flex-none items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-4 sm:px-5 py-3 rounded-2xl shadow-md transition-all text-sm"
           >
             <CalendarCheck className="w-5 h-5 text-blue-600" />
             <span>تسجيل حضور</span>
           </Link>
           <Link
             href="/payments"
-            className="flex items-center gap-2 bg-blue-800/80 hover:bg-blue-800 text-white font-bold px-5 py-3 rounded-2xl border border-white/20 transition-all text-sm"
+            className="flex min-w-0 flex-1 sm:flex-none items-center gap-2 bg-blue-800/80 hover:bg-blue-800 text-white font-bold px-4 sm:px-5 py-3 rounded-2xl border border-white/20 transition-all text-sm"
           >
             <CreditCard className="w-5 h-5" />
-            <span>تسجيل مدفوعات</span>
+            <span>المدفوعات والاشتراكات</span>
           </Link>
         </div>
       </div>
@@ -122,20 +121,13 @@ export default function DashboardPage() {
                 <Users className="w-6 h-6" />
               </div>
             </div>
-            <div className="mt-4 flex items-baseline justify-between">
+            <div className="mt-4 flex items-baseline">
               <div>
                 <span className="text-3xl font-extrabold text-gray-900">
                   {stats?.activeStudentsCount ?? 0}
                 </span>
                 <span className="text-xs text-gray-500 mr-1.5">طالب</span>
               </div>
-              <Link
-                href="/students"
-                className="text-xs text-indigo-600 hover:text-indigo-700 font-bold flex items-center gap-0.5"
-              >
-                <span>دليل الطلاب</span>
-                <ArrowUpLeft className="w-3.5 h-3.5" />
-              </Link>
             </div>
           </div>
 
@@ -149,20 +141,13 @@ export default function DashboardPage() {
                 <CalendarCheck className="w-6 h-6" />
               </div>
             </div>
-            <div className="mt-4 flex items-baseline justify-between">
+            <div className="mt-4 flex items-baseline">
               <div>
                 <span className="text-3xl font-extrabold text-gray-900">
                   {stats?.todayAttendanceCount ?? stats?.attendanceTodayCount ?? 0}
                 </span>
                 <span className="text-xs text-gray-500 mr-1.5">طالب</span>
               </div>
-              <Link
-                href="/attendance"
-                className="text-xs text-blue-600 hover:text-blue-700 font-bold flex items-center gap-0.5"
-              >
-                <span>تسجيل</span>
-                <ArrowUpLeft className="w-3.5 h-3.5" />
-              </Link>
             </div>
           </div>
 
@@ -260,59 +245,8 @@ export default function DashboardPage() {
             </div>
           </Link>
 
-          <Link
-            href="/attendance"
-            className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
-          >
-            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-              <CalendarCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 text-sm group-hover:text-emerald-600 transition-colors">
-                تسجيل الحضور
-              </h3>
-              <p className="text-xs text-gray-500 mt-1">
-                تسجيل حضور الطلاب بالدرس والمجموعة
-              </p>
-            </div>
-          </Link>
-
-          <Link
-            href="/payments"
-            className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
-          >
-            <div className="p-3 rounded-xl bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white transition-colors">
-              <CreditCard className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 text-sm group-hover:text-teal-600 transition-colors">
-                تسجيل المدفوعات
-              </h3>
-              <p className="text-xs text-gray-500 mt-1">
-                سداد الرسوم والاشتراكات المستحقة
-              </p>
-            </div>
-          </Link>
-
           {isAdmin && (
             <>
-              <Link
-                href="/payments?mode=subscription"
-                className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
-              >
-                <div className="p-3 rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                  <Receipt className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-gray-900 text-sm group-hover:text-indigo-600 transition-colors">
-                    سداد الاشتراكات الشهرية
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-1">
-                    تسجيل وقفل الاشتراكات الشهرية للطلاب
-                  </p>
-                </div>
-              </Link>
-
               <Link
                 href="/reports/financial"
                 className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"

@@ -35,6 +35,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 
+function getCurrentCairoMonth() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date());
+}
+
 function StudentDetailContent() {
   const { user, isAdmin } = useAuth();
   const canManageFinancial = isAdmin || user?.role === 'ASSISTANT';
@@ -92,11 +100,8 @@ function StudentDetailContent() {
     method: 'SUBSCRIPTION' | 'PER_LESSON';
   } | null>(null);
   const [isChangingBillingMethod, setIsChangingBillingMethod] = useState(false);
-  const currentCairoMonth = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Cairo',
-    year: 'numeric',
-    month: '2-digit',
-  }).format(new Date());
+  const currentCairoMonth = getCurrentCairoMonth();
+  const [attendanceMonth, setAttendanceMonth] = useState(currentCairoMonth);
 
   const fetchStudent = useCallback(async () => {
     if (!studentId) return;
@@ -295,6 +300,18 @@ function StudentDetailContent() {
   const canEditEnrollment =
     (!student.attendances || student.attendances.filter((a) => !a.isVoided).length === 0) &&
     (!student.charges || student.charges.filter((c) => c.status !== 'VOIDED').length === 0);
+  const allCharges = student.charges || [];
+  const activeCharges = allCharges.filter((charge) => charge.status !== 'VOIDED');
+  const voidedCharges = allCharges.filter((charge) => charge.status === 'VOIDED');
+  const attendanceRecords = attendanceReport?.records ?? attendanceReport?.lessons ?? [];
+  const monthlyAttendanceRecords = attendanceRecords.filter(
+    (record) => record.date.slice(0, 7) === attendanceMonth
+  );
+  const monthlyAttendanceSummary = {
+    totalHeld: monthlyAttendanceRecords.length,
+    totalAttended: monthlyAttendanceRecords.filter((record) => record.status === 'PRESENT').length,
+    totalAbsent: monthlyAttendanceRecords.filter((record) => record.status === 'ABSENT').length,
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
@@ -586,32 +603,38 @@ function StudentDetailContent() {
             <Calendar className="w-5 h-5 text-blue-600" />
             <span>تقرير حضور وغياب الطالب المنظم (SRS v2.0)</span>
           </h3>
-          <span className="text-xs text-gray-500">
-            يشمل كافة الحصص المنعقدة لمستوى الطالب خلال فترات قيده النشطة
-          </span>
+          <label className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs font-semibold text-gray-600">
+            <span>شهر سجل الحضور والغياب</span>
+            <input
+              type="month"
+              value={attendanceMonth}
+              onChange={(event) => setAttendanceMonth(event.target.value)}
+              className="min-h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
+            />
+          </label>
         </div>
 
         {/* Summary Cards */}
-        {attendanceReport && attendanceReport.summary && (
+        {attendanceReport && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-blue-50/70 border border-blue-200/70 p-4 rounded-2xl">
               <span className="text-xs text-blue-800 font-bold">إجمالي الحصص المنعقدة:</span>
               <div className="text-2xl font-black text-blue-900 font-mono mt-1">
-                {attendanceReport.summary.totalHeld} حصة
+                {monthlyAttendanceSummary.totalHeld} حصة
               </div>
             </div>
 
             <div className="bg-emerald-50/70 border border-emerald-200/70 p-4 rounded-2xl">
               <span className="text-xs text-emerald-800 font-bold">عدد مرات الحضور:</span>
               <div className="text-2xl font-black text-emerald-700 font-mono mt-1">
-                {attendanceReport.summary.totalAttended} مرة
+                {monthlyAttendanceSummary.totalAttended} مرة
               </div>
             </div>
 
             <div className="bg-rose-50/70 border border-rose-200/70 p-4 rounded-2xl">
               <span className="text-xs text-rose-800 font-bold">عدد مرات الغياب:</span>
               <div className="text-2xl font-black text-rose-700 font-mono mt-1">
-                {attendanceReport.summary.totalAbsent} مرة
+                {monthlyAttendanceSummary.totalAbsent} مرة
               </div>
             </div>
           </div>
@@ -631,20 +654,20 @@ function StudentDetailContent() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {(() => {
-                const records = attendanceReport?.records || (attendanceReport as any)?.lessons || [];
-                if (records.length === 0) {
+                if (monthlyAttendanceRecords.length === 0) {
                   return (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-gray-400">
-                        لا توجد حصص منعقدة مسجلة لهذا الطالب حتى الآن
+                        لا توجد سجلات حضور أو غياب لهذا الطالب في شهر ({attendanceMonth})
                       </td>
                     </tr>
                   );
                 }
-                return records.map((rec: any) => {
-                  const lessonNum = rec.lessonNumber ?? rec.monthlyLessonNumber ?? '-';
-                  const comboText = rec.levelName ? `${rec.subjectName || ''} - ${rec.levelName}` : rec.combination || '-';
-                  const recorder = rec.recordedBy?.name ?? (typeof rec.recordedBy === 'string' ? rec.recordedBy : '-');
+                return monthlyAttendanceRecords.map((rec) => {
+                  const comboText = rec.levelName
+                    ? `${rec.subjectName || ''} - ${rec.levelName}`
+                    : rec.combination || '-';
+                  const recorder = rec.recordedBy?.name ?? rec.recordedByName ?? '-';
                   return (
                     <tr key={rec.lessonId} className="hover:bg-gray-50/50">
                       <td className="py-3 px-2 sm:px-4 font-semibold text-gray-700 font-mono whitespace-nowrap">
@@ -652,7 +675,7 @@ function StudentDetailContent() {
                       </td>
                       <td className="py-3 px-2 sm:px-4 hidden md:table-cell">
                         <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-black">
-                          حصة رقم {lessonNum}
+                          حصة رقم {rec.lessonNumber ?? rec.monthlyLessonNumber ?? '-'}
                         </span>
                       </td>
                       <td className="py-3 px-2 sm:px-4 text-xs text-gray-600 break-words">
@@ -685,13 +708,13 @@ function StudentDetailContent() {
 
       {/* Charges & Financial Records */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-gray-900 flex items-center gap-2">
             <Receipt className="w-5 h-5 text-gray-600" />
             <span>سجل الرسوم والمطالبات</span>
           </h3>
           <span className="text-xs text-gray-500">
-            {student.charges?.length || 0} رسم مسجل
+            {activeCharges.length} رسم نشط
           </span>
         </div>
 
@@ -708,14 +731,14 @@ function StudentDetailContent() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {!student.charges || student.charges.length === 0 ? (
+              {activeCharges.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-gray-400">
-                    لا توجد رسوم مسجلة لهذا الطالب
+                  <td colSpan={canManageFinancial ? 6 : 5} className="py-8 text-center text-gray-400">
+                    لا توجد رسوم نشطة لهذا الطالب
                   </td>
                 </tr>
               ) : (
-                student.charges.map((charge) => (
+                activeCharges.map((charge) => (
                   <tr key={charge.id} className="hover:bg-gray-50/50">
                     <td className="py-3 px-2 sm:px-4 font-mono font-semibold text-gray-700">
                       {charge.month}
@@ -748,11 +771,6 @@ function StudentDetailContent() {
                           معفى
                         </span>
                       )}
-                      {charge.status === 'VOIDED' && (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-500 line-through">
-                          ملغي
-                        </span>
-                      )}
                     </td>
                     {canManageFinancial && (
                       <td className="py-3 px-2 sm:px-4 text-center">
@@ -773,6 +791,24 @@ function StudentDetailContent() {
             </tbody>
           </table>
         </div>
+        {voidedCharges.length > 0 && (
+          <details className="mx-3 mb-3 rounded-xl border border-gray-200 bg-gray-50">
+            <summary className="min-h-11 cursor-pointer px-4 py-3 text-xs font-bold text-gray-600">
+              عرض الرسوم الملغاة ({voidedCharges.length})
+            </summary>
+            <div className="divide-y divide-gray-200 border-t border-gray-200 px-4">
+              {voidedCharges.map((charge) => (
+                <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                  <span className="font-semibold text-gray-600">
+                    {charge.month} · {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
+                  </span>
+                  <span className="font-mono font-bold text-gray-500">{formatEGP(charge.amount)}</span>
+                  <span className="rounded-full bg-gray-200 px-2 py-1 font-bold text-gray-600">ملغي</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
 
       {/* Payments History Section */}

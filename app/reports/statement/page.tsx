@@ -102,6 +102,10 @@ function StatementReportContent() {
     }
   };
 
+  const allCharges = student?.charges || [];
+  const activeCharges = allCharges.filter((charge) => charge.status !== 'VOIDED');
+  const voidedCharges = allCharges.filter((charge) => charge.status === 'VOIDED');
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Non-printable Controls */}
@@ -259,10 +263,13 @@ function StatementReportContent() {
 
           {/* Charges Table */}
           <div className="space-y-3">
-            <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
-              <Receipt className="w-4 h-4 text-blue-600" />
-              <span>الرسوم والمستحقات</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                <Receipt className="w-4 h-4 text-blue-600" />
+                <span>الرسوم والمستحقات</span>
+              </h3>
+              <span className="text-xs text-gray-500">{activeCharges.length} رسم نشط</span>
+            </div>
             <div className="overflow-x-auto">
             <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
               <thead className="bg-gray-100 text-gray-700 font-bold">
@@ -276,14 +283,14 @@ function StatementReportContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {!student.charges || student.charges.length === 0 ? (
+                {activeCharges.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-4 text-center text-gray-400">
-                      لا توجد رسوم مسجلة
+                      لا توجد رسوم نشطة
                     </td>
                   </tr>
                 ) : (
-                  student.charges.map((c) => (
+                  activeCharges.map((c) => (
                     <tr key={c.id}>
                       <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">{c.month}</td>
                       <td className="py-2 px-2 sm:px-3 print:hidden hidden sm:table-cell">
@@ -297,7 +304,6 @@ function StatementReportContent() {
                         {c.status === 'PAID' && <span className="text-green-700">مسدد</span>}
                         {c.status === 'UNPAID' && <span className="text-rose-600">غير مسدد</span>}
                         {c.status === 'WAIVED' && <span className="text-purple-600">معفى</span>}
-                        {c.status === 'VOIDED' && <span className="text-gray-400 line-through">ملغي</span>}
                       </td>
                       <td className="py-2 px-2 sm:px-3">
                         {c.status === 'UNPAID' && (
@@ -316,6 +322,24 @@ function StatementReportContent() {
               </tbody>
             </table>
             </div>
+            {voidedCharges.length > 0 && (
+              <details className="rounded-xl border border-gray-200 bg-gray-50">
+                <summary className="min-h-11 cursor-pointer px-4 py-3 text-xs font-bold text-gray-600">
+                  عرض الرسوم الملغاة ({voidedCharges.length})
+                </summary>
+                <div className="divide-y divide-gray-200 border-t border-gray-200 px-4">
+                  {voidedCharges.map((charge) => (
+                    <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                      <span className="font-semibold text-gray-600">
+                        {charge.month} · {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
+                      </span>
+                      <span className="font-mono font-bold text-gray-500">{formatEGP(charge.amount)}</span>
+                      <span className="rounded-full bg-gray-200 px-2 py-1 font-bold text-gray-600">ملغي</span>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
           </div>
 
           {/* Payments Table */}
