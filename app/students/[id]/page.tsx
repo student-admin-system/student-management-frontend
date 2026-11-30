@@ -24,12 +24,10 @@ import {
   AlertTriangle,
   UserX,
   UserCheck,
-  CheckCircle,
   Receipt,
   Banknote,
   RotateCcw,
   Hash,
-  XCircle,
   Sparkles,
 } from 'lucide-react';
 
@@ -99,7 +97,6 @@ function StudentDetailContent() {
   } | null>(null);
   const [isChangingBillingMethod, setIsChangingBillingMethod] = useState(false);
   const currentCairoMonth = getCurrentCairoMonth();
-  const [attendanceMonth, setAttendanceMonth] = useState(currentCairoMonth);
   const [billingMonth, setBillingMonth] = useState(currentCairoMonth);
 
   const fetchStudent = useCallback(async () => {
@@ -309,10 +306,9 @@ function StudentDetailContent() {
   const voidedPaymentGroups = paymentGroups.filter((group) => group.isVoided);
   const attendanceRecords = attendanceReport?.records ?? attendanceReport?.lessons ?? [];
   const monthlyAttendanceRecords = attendanceRecords.filter(
-    (record) => record.date.slice(0, 7) === attendanceMonth
+    (record) => record.date.slice(0, 7) === currentCairoMonth
   );
   const monthlyAttendanceSummary = {
-    totalHeld: monthlyAttendanceRecords.length,
     totalAttended: monthlyAttendanceRecords.filter((record) => record.status === 'PRESENT').length,
     totalAbsent: monthlyAttendanceRecords.filter((record) => record.status === 'ABSENT').length,
   };
@@ -369,7 +365,7 @@ function StudentDetailContent() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
             >
               <CreditCard className="w-4 h-4" />
-              <span>تسجيل دفعة</span>
+              <span>تسجيل مدفوعات</span>
             </Link>
           )}
 
@@ -623,114 +619,33 @@ function StudentDetailContent() {
         </div>
       )}
 
-      {/* Student Attendance Report (SRS v2.0 - Summary cards & chronological held lessons) */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden space-y-4 p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-4">
+      {/* Current Cairo month attendance summary */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
           <h3 className="font-bold text-gray-900 flex items-center gap-2">
             <Calendar className="w-5 h-5 text-blue-600" />
-            <span>تقرير حضور وغياب الطالب المنظم (SRS v2.0)</span>
+            <span>ملخص حضور وغياب الشهر الحالي</span>
           </h3>
-          <label className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs font-semibold text-gray-600">
-            <span>شهر سجل الحضور والغياب</span>
-            <input
-              type="month"
-              value={attendanceMonth}
-              onChange={(event) => setAttendanceMonth(event.target.value)}
-              className="min-h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800"
-            />
-          </label>
+          <span className="font-mono text-xs font-bold text-gray-500">{currentCairoMonth}</span>
         </div>
 
-        {/* Summary Cards */}
         {attendanceReport && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-blue-50/70 border border-blue-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-blue-800 font-bold">إجمالي الحصص المنعقدة:</span>
-              <div className="text-2xl font-black text-blue-900 font-mono mt-1">
-                {monthlyAttendanceSummary.totalHeld} حصة
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/70 p-4">
+              <span className="text-xs font-bold text-emerald-800">عدد الحصص التي حضرها:</span>
+              <div className="mt-1 font-mono text-2xl font-black text-emerald-700">
+                {monthlyAttendanceSummary.totalAttended}
               </div>
             </div>
 
-            <div className="bg-emerald-50/70 border border-emerald-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-emerald-800 font-bold">عدد مرات الحضور:</span>
-              <div className="text-2xl font-black text-emerald-700 font-mono mt-1">
-                {monthlyAttendanceSummary.totalAttended} مرة
-              </div>
-            </div>
-
-            <div className="bg-rose-50/70 border border-rose-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-rose-800 font-bold">عدد مرات الغياب:</span>
-              <div className="text-2xl font-black text-rose-700 font-mono mt-1">
-                {monthlyAttendanceSummary.totalAbsent} مرة
+            <div className="rounded-2xl border border-rose-200/70 bg-rose-50/70 p-4">
+              <span className="text-xs font-bold text-rose-800">عدد الحصص التي غاب عنها:</span>
+              <div className="mt-1 font-mono text-2xl font-black text-rose-700">
+                {monthlyAttendanceSummary.totalAbsent}
               </div>
             </div>
           </div>
         )}
-
-        {/* Chronological Table */}
-        <div className="overflow-x-auto border border-gray-100 rounded-xl">
-          <table className="w-full text-right text-sm">
-            <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
-              <tr>
-                <th className="py-3 px-2 sm:px-4">تاريخ الحصة</th>
-                <th className="py-3 px-2 sm:px-4 hidden md:table-cell">رقم الحصة بالشهر</th>
-                <th className="py-3 px-2 sm:px-4">المستوى والمادة</th>
-                <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">المسؤول عن التسجيل</th>
-                <th className="py-3 px-2 sm:px-4">حالة الحضور</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {(() => {
-                if (monthlyAttendanceRecords.length === 0) {
-                  return (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-gray-400">
-                        لا توجد سجلات حضور أو غياب لهذا الطالب في شهر ({attendanceMonth})
-                      </td>
-                    </tr>
-                  );
-                }
-                return monthlyAttendanceRecords.map((rec) => {
-                  const comboText = rec.levelName
-                    ? `${rec.subjectName || ''} - ${rec.levelName}`
-                    : rec.combination || '-';
-                  const recorder = rec.recordedBy?.name ?? rec.recordedByName ?? '-';
-                  return (
-                    <tr key={rec.lessonId} className="hover:bg-gray-50/50">
-                      <td className="py-3 px-2 sm:px-4 font-semibold text-gray-700 font-mono whitespace-nowrap">
-                        {rec.date}
-                      </td>
-                      <td className="py-3 px-2 sm:px-4 hidden md:table-cell">
-                        <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-black">
-                          حصة رقم {rec.lessonNumber ?? rec.monthlyLessonNumber ?? '-'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2 sm:px-4 text-xs text-gray-600 break-words">
-                        {comboText}
-                      </td>
-                      <td className="py-3 px-2 sm:px-4 text-xs text-gray-500 hidden lg:table-cell">
-                        {recorder}
-                      </td>
-                      <td className="py-3 px-2 sm:px-4">
-                        {rec.status === 'PRESENT' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            <span>حاضر</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>غائب</span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                });
-              })()}
-            </tbody>
-          </table>
-        </div>
       </div>
 
       {/* Charges & Financial Records */}

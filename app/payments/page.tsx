@@ -55,7 +55,7 @@ function PaymentsContent() {
   }, []);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(!!initialStudentId);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -288,7 +288,20 @@ function PaymentsContent() {
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
       {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
-      {/* Student Search Card */}
+      {initialStudentId && isLoadingDetails && !selectedStudent ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-center gap-3 rounded-2xl border border-blue-100 bg-white p-8 text-sm font-bold text-gray-700 shadow-xs"
+        >
+          <span
+            aria-hidden="true"
+            className="h-6 w-6 animate-spin rounded-full border-3 border-blue-600 border-t-transparent"
+          />
+          <span>جاري تحميل بيانات الطالب...</span>
+        </div>
+      ) : (
+      /* Student Search Card */
       <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
         <label className="block text-sm font-bold text-gray-800">
           البحث عن الطالب (بالاسم أو رقم الطالب أو الهاتف)
@@ -335,6 +348,7 @@ function PaymentsContent() {
           </div>
         )}
       </div>
+      )}
 
       {/* Selected Student Details & Payment Workflow */}
       {selectedStudent && (

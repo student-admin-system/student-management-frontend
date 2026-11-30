@@ -4,7 +4,12 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
-import { Level, Student, StudentAttendanceReport } from '@/lib/types';
+import {
+  Level,
+  Student,
+  StudentAttendanceReport,
+  StudentAttendanceReportItem,
+} from '@/lib/types';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
 import {
@@ -27,6 +32,14 @@ interface AttendanceReportData {
   lessonNumber?: number;
   attendances: any[];
   informationalAbsentList: { id: string; studentNumber: number; fullName: string }[];
+}
+
+function getCurrentCairoMonth() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date());
 }
 
 function AttendanceReportContent() {
@@ -52,6 +65,7 @@ function AttendanceReportContent() {
   const [isSearchingStudent, setIsSearchingStudent] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentReport, setStudentReport] = useState<StudentAttendanceReport | null>(null);
+  const [studentReportMonth, setStudentReportMonth] = useState(() => getCurrentCairoMonth());
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,20 +193,17 @@ function AttendanceReportContent() {
       const headers = [
         'تاريخ الحصة',
         'رقم الحصة بالشهر',
-        'المستوى والمادة',
-        'حالة الحضور',
         'المسؤول',
+        'حالة الحضور',
       ];
-      const records = studentReport.records || (studentReport as any).lessons || [];
-      const rows = records.map((r: any) => [
+      const rows = monthlyStudentAttendanceRecords.map((r) => [
         r.date,
         `حصة #${r.lessonNumber ?? r.monthlyLessonNumber ?? '-'}`,
-        r.levelName ? `${r.subjectName || ''} - ${r.levelName}` : r.combination || '-',
+        r.recordedBy?.name ?? r.recordedByName ?? '-',
         r.status === 'PRESENT' ? 'حاضر' : 'غائب',
-        r.recordedBy?.name ?? (typeof r.recordedBy === 'string' ? r.recordedBy : '-'),
       ]);
       downloadCSV(
-        `تقرير_حضور_الطالب_${studentReport.student.fullName}`,
+        `تقرير_حضور_الطالب_${studentReport.student.fullName}_${studentReportMonth}`,
         headers,
         rows
       );
@@ -201,9 +212,21 @@ function AttendanceReportContent() {
 
   const presentCount = lessonReportData?.attendances?.length || 0;
   const unrecordedCount = lessonReportData?.informationalAbsentList?.length || 0;
+  const studentAttendanceRecords: StudentAttendanceReportItem[] =
+    studentReport?.records ?? studentReport?.lessons ?? [];
+  const monthlyStudentAttendanceRecords = studentAttendanceRecords.filter(
+    (record) => record.date.slice(0, 7) === studentReportMonth
+  );
+  const monthlyStudentAttendanceSummary = {
+    totalHeld: monthlyStudentAttendanceRecords.length,
+    totalAttended: monthlyStudentAttendanceRecords.filter((record) => record.status === 'PRESENT')
+      .length,
+    totalAbsent: monthlyStudentAttendanceRecords.filter((record) => record.status === 'ABSENT')
+      .length,
+  };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
       {/* Title & View Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -219,7 +242,7 @@ function AttendanceReportContent() {
             disabled={
               viewMode === 'lesson'
                 ? !lessonReportData || (presentCount === 0 && unrecordedCount === 0)
-                : !studentReport || studentReport.records.length === 0
+                : !studentReport || monthlyStudentAttendanceRecords.length === 0
             }
             onClick={handleExportCSV}
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl shadow-md shadow-emerald-500/20 text-xs transition-all disabled:opacity-50 cursor-pointer"
@@ -518,13 +541,15 @@ function AttendanceReportContent() {
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <span className="text-xs text-blue-300">نسبة الحضور</span>
+                  <span className="text-xs text-blue-300">نسبة الحضور في {studentReportMonth}</span>
                   <div className="text-2xl font-black font-mono text-emerald-400">
-                    {studentReport.summary.totalHeld > 0
+                    {monthlyStudentAttendanceSummary.totalHeld > 0
                       ? `${Math.round(
-                          (studentReport.summary.totalAttended / studentReport.summary.totalHeld) * 100
+                          (monthlyStudentAttendanceSummary.totalAttended /
+                            monthlyStudentAttendanceSummary.totalHeld) *
+                            100
                         )}%`
-                      : '100%'}
+                      : '0%'}
                   </div>
                 </div>
               </div>
@@ -534,64 +559,73 @@ function AttendanceReportContent() {
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-gray-500 font-bold">إجمالي الحصص المنعقدة:</span>
                   <div className="text-2xl font-black text-gray-900 font-mono mt-1">
-                    {studentReport.summary.totalHeld} حصة
+                    {monthlyStudentAttendanceSummary.totalHeld} حصة
                   </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-emerald-700 font-bold">عدد مرات الحضور:</span>
                   <div className="text-2xl font-black text-emerald-600 font-mono mt-1">
-                    {studentReport.summary.totalAttended} مرة
+                    {monthlyStudentAttendanceSummary.totalAttended} مرة
                   </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-rose-700 font-bold">عدد مرات الغياب:</span>
                   <div className="text-2xl font-black text-rose-600 font-mono mt-1">
-                    {studentReport.summary.totalAbsent} مرة
+                    {monthlyStudentAttendanceSummary.totalAbsent} مرة
                   </div>
                 </div>
               </div>
 
               {/* Chronological List of Lessons */}
               <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
                     <CalendarCheck className="w-4 h-4 text-blue-600" />
-                    <span>سجل الحصص المنعقدة وحالة حضور الطالب</span>
+                    <span>سجل حضور الطالب للشهر</span>
                   </h3>
-                  <span className="text-xs text-gray-500">
-                    {(studentReport.records || (studentReport as any).lessons || []).length} حصة مسجلة
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                      <span>الشهر</span>
+                      <input
+                        type="month"
+                        value={studentReportMonth}
+                        onChange={(event) => setStudentReportMonth(event.target.value)}
+                        className="min-h-11 rounded-lg border border-gray-200 bg-white px-2 text-xs"
+                        aria-label="تصفية تقرير الحضور حسب الشهر"
+                      />
+                    </label>
+                    <span className="text-xs text-gray-500">
+                      {monthlyStudentAttendanceRecords.length} حصة
+                    </span>
+                  </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-right text-sm">
                     <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                       <tr>
                         <th className="py-3 px-4">تاريخ الحصة</th>
                         <th className="py-3 px-4">رقم الحصة بالشهر</th>
-                        <th className="py-3 px-4">المستوى والمادة</th>
                         <th className="py-3 px-4">المسؤول عن التسجيل</th>
                         <th className="py-3 px-4">حالة الحضور</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {(() => {
-                        const records = studentReport.records || (studentReport as any).lessons || [];
-                        if (records.length === 0) {
+                        if (monthlyStudentAttendanceRecords.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={5} className="py-8 text-center text-gray-400">
-                                لا توجد حصص منعقدة في فترات قيد الطالب النشطة
+                              <td colSpan={4} className="py-8 text-center text-gray-400">
+                                لا توجد حصص مسجلة لهذا الطالب في شهر {studentReportMonth}
                               </td>
                             </tr>
                           );
                         }
-                        return records.map((rec: any) => {
+                        return monthlyStudentAttendanceRecords.map((rec) => {
                           const lessonNum = rec.lessonNumber ?? rec.monthlyLessonNumber ?? '-';
-                          const comboText = rec.levelName ? `${rec.subjectName || ''} - ${rec.levelName}` : rec.combination || '-';
-                          const recorder = rec.recordedBy?.name ?? (typeof rec.recordedBy === 'string' ? rec.recordedBy : '-');
+                          const recorder = rec.recordedBy?.name ?? rec.recordedByName ?? '-';
                           return (
                             <tr key={rec.lessonId} className="hover:bg-gray-50/50">
                               <td className="py-3 px-4 font-mono font-bold text-gray-700">
@@ -601,14 +635,6 @@ function AttendanceReportContent() {
                                 <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-black">
                                   حصة رقم {lessonNum}
                                 </span>
-                              </td>
-                              <td className="py-3 px-4 text-xs text-gray-600">
-                                {comboText}
-                                {studentReport.student.deletedAt && (
-                                  <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
-                                    محذوف من السجل النشط
-                                  </span>
-                                )}
                               </td>
                               <td className="py-3 px-4 text-xs text-gray-500">
                                 {recorder}
@@ -632,6 +658,52 @@ function AttendanceReportContent() {
                       })()}
                     </tbody>
                   </table>
+                </div>
+
+                <div className="md:hidden space-y-2 p-3">
+                  {monthlyStudentAttendanceRecords.length === 0 ? (
+                    <p className="py-6 text-center text-sm text-gray-400">
+                      لا توجد حصص مسجلة لهذا الطالب في شهر {studentReportMonth}
+                    </p>
+                  ) : (
+                    monthlyStudentAttendanceRecords.map((record) => (
+                      <article
+                        key={record.lessonId}
+                        className="min-w-0 rounded-xl border border-gray-200 p-3"
+                      >
+                        <dl className="grid grid-cols-2 gap-3 text-xs">
+                          <div className="min-w-0">
+                            <dt className="text-gray-500">تاريخ الحصة</dt>
+                            <dd className="mt-1 break-words font-mono font-bold text-gray-800">
+                              {record.date}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-gray-500">رقم الحصة بالشهر</dt>
+                            <dd className="mt-1 break-words font-bold text-blue-800">
+                              حصة {record.lessonNumber ?? record.monthlyLessonNumber ?? '-'}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-gray-500">المسؤول عن التسجيل</dt>
+                            <dd className="mt-1 break-words font-semibold text-gray-700">
+                              {record.recordedBy?.name ?? record.recordedByName ?? '-'}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-gray-500">حالة الحضور</dt>
+                            <dd className="mt-1">
+                              {record.status === 'PRESENT' ? (
+                                <span className="font-bold text-emerald-700">حاضر</span>
+                              ) : (
+                                <span className="font-bold text-rose-700">غائب</span>
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
+                      </article>
+                    ))
+                  )}
                 </div>
               </div>
             </div>

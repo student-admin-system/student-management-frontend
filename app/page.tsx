@@ -93,7 +93,7 @@ export default function DashboardPage() {
             className="flex min-w-0 flex-1 sm:flex-none items-center gap-2 bg-blue-800/80 hover:bg-blue-800 text-white font-bold px-4 sm:px-5 py-3 rounded-2xl border border-white/20 transition-all text-sm"
           >
             <CreditCard className="w-5 h-5" />
-            <span>المدفوعات والاشتراكات</span>
+            <span>تسجيل مدفوعات</span>
           </Link>
         </div>
       </div>

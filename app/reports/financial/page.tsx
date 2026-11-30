@@ -90,7 +90,7 @@ export default function FinancialSummaryPage() {
   const totalOutstanding = summaryList.reduce((sum, s) => sum + parseFloat(s.outstanding || '0'), 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
       {/* Title & Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -114,14 +114,14 @@ export default function FinancialSummaryPage() {
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* Month Selector */}
-      <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center gap-3">
+      <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex flex-wrap items-center gap-3">
         <Calendar className="w-5 h-5 text-blue-600" />
         <label className="text-sm font-bold text-gray-800 shrink-0">الشهر المالي:</label>
         <input
           type="month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+          className="max-w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
         />
       </div>
 
@@ -129,28 +129,28 @@ export default function FinancialSummaryPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-gray-500 font-medium">إجمالي المفروض (Charged)</span>
-          <div className="mt-2 text-2xl font-extrabold text-gray-900 font-mono">
+          <div className="mt-2 break-words text-2xl font-extrabold text-gray-900 font-mono">
             {formatEGP(totalCharged)}
           </div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-emerald-600 font-medium">إجمالي المحصل (Collected)</span>
-          <div className="mt-2 text-2xl font-extrabold text-emerald-600 font-mono">
+          <div className="mt-2 break-words text-2xl font-extrabold text-emerald-600 font-mono">
             {formatEGP(totalCollected)}
           </div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-purple-600 font-medium">إجمالي المعفى (Waived)</span>
-          <div className="mt-2 text-2xl font-extrabold text-purple-600 font-mono">
+          <div className="mt-2 break-words text-2xl font-extrabold text-purple-600 font-mono">
             {formatEGP(totalWaived)}
           </div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-rose-600 font-medium">إجمالي المتبقي (Outstanding)</span>
-          <div className="mt-2 text-2xl font-extrabold text-rose-600 font-mono">
+          <div className="mt-2 break-words text-2xl font-extrabold text-rose-600 font-mono">
             {formatEGP(totalOutstanding)}
           </div>
         </div>
@@ -158,7 +158,62 @@ export default function FinancialSummaryPage() {
 
       {/* Summary Table */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="md:hidden p-3 space-y-3">
+          {isLoading ? (
+            <p className="py-8 text-center text-sm text-gray-400">جاري تحميل الملخص المالي...</p>
+          ) : summaryList.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-400">
+              لا توجد بيانات مالية مسجلة لشهر {month}
+            </p>
+          ) : (
+            summaryList.map((item) => (
+              <article
+                key={item.levelId}
+                className="min-w-0 space-y-3 rounded-xl border border-gray-200 p-3"
+              >
+                <div className="min-w-0">
+                  <h3 className="break-words text-sm font-bold text-gray-900">{item.subjectName}</h3>
+                  <p className="mt-1 break-words text-xs font-semibold text-gray-600">
+                    {item.levelName}
+                  </p>
+                  {item.archivedStudentsCount > 0 && (
+                    <span className="mt-1 block w-fit max-w-full break-words rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                      يتضمن {item.archivedStudentsCount} طالباً محذوفاً
+                    </span>
+                  )}
+                </div>
+                <dl className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0 rounded-lg bg-gray-50 p-2">
+                    <dt className="text-[11px] font-semibold text-gray-600">المفروض</dt>
+                    <dd className="mt-1 break-words font-mono text-sm font-bold text-gray-900">
+                      {formatEGP(item.charged)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 rounded-lg bg-emerald-50 p-2">
+                    <dt className="text-[11px] font-semibold text-emerald-700">المحصل</dt>
+                    <dd className="mt-1 break-words font-mono text-sm font-bold text-emerald-700">
+                      {formatEGP(item.collected)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 rounded-lg bg-purple-50 p-2">
+                    <dt className="text-[11px] font-semibold text-purple-700">المعفى</dt>
+                    <dd className="mt-1 break-words font-mono text-sm font-bold text-purple-700">
+                      {formatEGP(item.waived)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 rounded-lg bg-rose-50 p-2">
+                    <dt className="text-[11px] font-semibold text-rose-700">المتبقي</dt>
+                    <dd className="mt-1 break-words font-mono text-sm font-bold text-rose-700">
+                      {formatEGP(item.outstanding)}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            ))
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>

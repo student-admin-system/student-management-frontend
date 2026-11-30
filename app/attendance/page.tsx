@@ -581,10 +581,6 @@ export default function AttendancePage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-gray-900 text-base break-words">{stu.fullName}</span>
-                        {/* Student academic level / combination */}
-                        <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
-                          {stu.combination || stu.levelName || 'المستوى الحالي'}
-                        </span>
                         {/* Billing status badge */}
                         {isSub && (
                           <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
@@ -603,7 +599,6 @@ export default function AttendancePage() {
                         )}
                       </div>
                       <div className="text-xs text-gray-500 font-medium mt-1 flex flex-wrap items-center gap-3">
-                        <span>هاتف: {stu.studentPhone || stu.guardianPhone || 'غير مسجل'}</span>
                         {stu.outstandingBalance !== undefined && stu.outstandingBalance > 0 && (
                           <span className="text-rose-600 font-bold">
                             متأخرات: {formatEGP(stu.outstandingBalance)}
@@ -633,39 +628,39 @@ export default function AttendancePage() {
                       </button>
                     ) : isPerLesson ? (
                       /* Confirmed Per-Lesson: Pay Now (Default) or Attend Unpaid */
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                          className="inline-flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2 py-2 text-center text-xs font-bold text-white shadow-xs transition-all hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
                         >
                           <CreditCard className="w-3.5 h-3.5" />
-                          <span>دفع الحصة الآن ({formatEGP(effectiveFee?.perLessonFee)})</span>
+                          <span className="break-words">دفع الحصة الآن ({formatEGP(effectiveFee?.perLessonFee)})</span>
                         </button>
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleRecord(stu.id, stu.fullName, 'ATTEND_UNPAID')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition-all cursor-pointer disabled:opacity-50"
+                          className="inline-flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-2 py-2 text-center text-xs font-bold text-gray-700 transition-all hover:bg-gray-200 cursor-pointer disabled:opacity-50"
                         >
                           <Clock className="w-3.5 h-3.5" />
-                          <span>حضور بدون دفع / آجل</span>
+                          <span className="break-words">حضور بدون دفع / آجل</span>
                         </button>
                       </div>
                     ) : (
                       /* Unconfirmed (First attendance in month): 3 Options */
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         {/* Option 1: Pay Per-Lesson Now (Default) */}
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                          className="inline-flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2 py-2 text-center text-xs font-bold text-white shadow-xs transition-all hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
                           title="تثبيت نظام الحصة وسداد الحصة فورياً"
                         >
                           <CreditCard className="w-3.5 h-3.5" />
-                          <span>دفع الحصة الآن ({formatEGP(effectiveFee?.perLessonFee)})</span>
+                          <span className="break-words">دفع الحصة الآن ({formatEGP(effectiveFee?.perLessonFee)})</span>
                         </button>
 
                         {/* Option 2: Attend Unpaid */}
@@ -673,15 +668,15 @@ export default function AttendancePage() {
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => handleRecord(stu.id, stu.fullName, 'ATTEND_UNPAID')}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-all cursor-pointer disabled:opacity-50"
+                          className="inline-flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2 py-2 text-center text-xs font-bold text-amber-800 transition-all hover:bg-amber-100 cursor-pointer disabled:opacity-50"
                           title="تثبيت نظام الحصة مع تسجيل رسم آجل"
                         >
                           <Clock className="w-3.5 h-3.5" />
-                          <span>حضور بدون دفع / آجل</span>
+                          <span className="break-words">حضور بدون دفع / آجل</span>
                         </button>
 
                         {isSubscriptionWaived ? (
-                          <div className="w-full rounded-xl border border-purple-200 bg-purple-50 p-3 text-xs font-semibold text-purple-900">
+                          <div className="col-span-2 w-full rounded-xl border border-purple-200 bg-purple-50 p-3 text-xs font-semibold text-purple-900">
                             اشتراك هذا الشهر معفى، ولا يمكن تسجيل سداد أو مطالبة جديدة له.
                           </div>
                         ) : (
@@ -691,22 +686,22 @@ export default function AttendancePage() {
                               type="button"
                               disabled={isSubmitting}
                               onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_SUBSCRIPTION')}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                              className="inline-flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-2 py-2 text-center text-xs font-bold text-white shadow-xs transition-all hover:bg-indigo-700 cursor-pointer disabled:opacity-50"
                               title="تثبيت نظام الاشتراك الشهري وسداد الاشتراك بالكامل الآن"
                             >
                               <Sparkles className="w-3.5 h-3.5" />
-                              <span>دفع اشتراك الشهر ({formatEGP(effectiveFee?.subscriptionFee)})</span>
+                              <span className="break-words">دفع اشتراك الشهر ({formatEGP(effectiveFee?.subscriptionFee)})</span>
                             </button>
 
                             <button
                               type="button"
                               disabled={isSubmitting}
                               onClick={() => handleRecord(stu.id, stu.fullName, 'DEFER_SUBSCRIPTION')}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200 transition-all cursor-pointer disabled:opacity-50"
+                              className="inline-flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-100 px-2 py-2 text-center text-xs font-bold text-amber-900 transition-all hover:bg-amber-200 cursor-pointer disabled:opacity-50"
                               title="تثبيت الاشتراك الشهري وتسجيله مستحقاً دون تحصيل الآن"
                             >
                               <Clock className="w-3.5 h-3.5" />
-                              <span>اشتراك شهري آجل ({formatEGP(effectiveFee?.subscriptionFee)})</span>
+                              <span className="break-words">اشتراك شهري آجل ({formatEGP(effectiveFee?.subscriptionFee)})</span>
                             </button>
                           </>
                         )}
