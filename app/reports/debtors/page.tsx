@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
-import { Subject, Level } from '@/lib/types';
+import { Subject, Level, PaginatedResult } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
@@ -42,6 +42,11 @@ export default function DebtorsReportPage() {
   const [selectedLevelId, setSelectedLevelId] = useState('');
 
   const [debtors, setDebtors] = useState<DebtorItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalOutstanding, setTotalOutstanding] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -73,15 +78,22 @@ export default function DebtorsReportPage() {
       const params = new URLSearchParams();
       if (selectedSubjectId) params.set('subjectId', selectedSubjectId);
       if (selectedLevelId) params.set('levelId', selectedLevelId);
+      params.set('page', page.toString());
+      params.set('pageSize', pageSize.toString());
 
-      const data = await api.get<DebtorItem[]>(`/reports/debtors?${params.toString()}`);
-      setDebtors(data || []);
+      const result = await api.get<PaginatedResult<DebtorItem> & { totalOutstanding: string }>(
+        `/reports/debtors?${params.toString()}`
+      );
+      setDebtors(result.data || []);
+      setTotal(result.total ?? result.data?.length ?? 0);
+      setTotalPages(result.totalPages ?? 1);
+      setTotalOutstanding(Number(result.totalOutstanding || 0));
     } catch (err) {
       setError(getArabicErrorMessage(err, 'تعذر تحميل قائمة المدينين'));
     } finally {
       setIsLoading(false);
     }
-  }, [selectedSubjectId, selectedLevelId]);
+  }, [selectedSubjectId, selectedLevelId, page, pageSize]);
 
   useEffect(() => {
     fetchDebtors();
@@ -96,7 +108,11 @@ export default function DebtorsReportPage() {
       await api.post(`/charges/${waiveTarget.id}/waive`);
       setWaiveTarget(null);
       setSuccess('تم إعفاء الرسم واستبعاده من المبلغ المستحق');
-      await fetchDebtors();
+      if (page === 1) {
+        await fetchDebtors();
+      } else {
+        setPage(1);
+      }
     } catch (err) {
       setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
     } finally {
@@ -135,11 +151,6 @@ export default function DebtorsReportPage() {
     downloadCSV('قائمة_المدينين_والمتأخرات', headers, rows);
   };
 
-  const totalOutstanding = debtors.reduce(
-    (sum, d) => sum + parseFloat(d.totalUnpaid || '0'),
-    0
-  );
-
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
       {/* Title & Export */}
@@ -160,7 +171,7 @@ export default function DebtorsReportPage() {
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition-all hover:bg-emerald-700 disabled:opacity-50 self-start sm:self-auto"
         >
           <Download className="w-4 h-4" />
-          <span>تصدير ملف Excel / CSV</span>
+          <span>تصدير الصفحة CSV</span>
         </button>
       </div>
 
@@ -172,7 +183,7 @@ export default function DebtorsReportPage() {
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-gray-500 font-medium">عدد الطلاب المدينين</span>
           <div className="mt-2 text-2xl font-extrabold text-gray-900 font-mono">
-            {debtors.length} <span className="text-xs text-gray-500 font-normal">طالب</span>
+            {total} <span className="text-xs text-gray-500 font-normal">طالب</span>
           </div>
         </div>
 
@@ -199,6 +210,7 @@ export default function DebtorsReportPage() {
             onChange={(e) => {
               setSelectedSubjectId(e.target.value);
               setSelectedLevelId('');
+              setPage(1);
             }}
             className="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold outline-hidden"
           >
@@ -217,7 +229,10 @@ export default function DebtorsReportPage() {
             <label className="text-xs text-gray-500">المستوى:</label>
             <select
               value={selectedLevelId}
-              onChange={(e) => setSelectedLevelId(e.target.value)}
+              onChange={(e) => {
+                setSelectedLevelId(e.target.value);
+                setPage(1);
+              }}
               className="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold outline-hidden"
             >
               <option value="">جميع المستويات</option>
@@ -398,6 +413,56 @@ export default function DebtorsReportPage() {
             </tbody>
           </table>
         </div>
+
+        {total > 0 && (
+          <div className="flex flex-col gap-3 border-t border-gray-100 bg-gray-50/50 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-gray-500 sm:justify-start">
+              <span>
+                عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من أصل{' '}
+                <strong className="text-gray-900">{total}</strong> طالب
+              </span>
+              <label className="flex items-center gap-2">
+                <span>لكل صفحة:</span>
+                <select
+                  value={pageSize}
+                  onChange={(event) => {
+                    setPageSize(Number(event.target.value));
+                    setPage(1);
+                  }}
+                  className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </label>
+            </div>
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 disabled:opacity-50"
+                >
+                  السابق
+                </button>
+                <span className="px-1 text-xs font-bold text-gray-700">
+                  {page} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || isLoading}
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 disabled:opacity-50"
+                >
+                  التالي
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <ConfirmModal

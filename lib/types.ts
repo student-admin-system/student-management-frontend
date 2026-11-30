@@ -154,6 +154,17 @@ export interface StudentAttendanceReportItem {
 }
 
 export interface StudentAttendanceReport {
+  data?: StudentAttendanceReportItem[];
+  total?: number;
+  page?: number;
+  limit?: number;
+  totalPages?: number;
+  pagination?: {
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+  };
   student: {
     id: string;
     studentNumber: number;

@@ -106,7 +106,9 @@ function StudentDetailContent() {
       setError(null);
       const [data, attRep] = await Promise.all([
         api.get<Student>(`/students/${studentId}`),
-        api.get<StudentAttendanceReport>(`/attendance/student/${studentId}`).catch(() => null),
+        api.get<StudentAttendanceReport>(
+          `/attendance/student/${studentId}?pageSize=1`
+        ).catch(() => null),
       ]);
       setStudent(data);
       if (attRep) setAttendanceReport(attRep);
@@ -304,13 +306,9 @@ function StudentDetailContent() {
   const paymentGroups = student.paymentGroups || [];
   const activePaymentGroups = paymentGroups.filter((group) => !group.isVoided);
   const voidedPaymentGroups = paymentGroups.filter((group) => group.isVoided);
-  const attendanceRecords = attendanceReport?.records ?? attendanceReport?.lessons ?? [];
-  const monthlyAttendanceRecords = attendanceRecords.filter(
-    (record) => record.date.slice(0, 7) === currentCairoMonth
-  );
   const monthlyAttendanceSummary = {
-    totalAttended: monthlyAttendanceRecords.filter((record) => record.status === 'PRESENT').length,
-    totalAbsent: monthlyAttendanceRecords.filter((record) => record.status === 'ABSENT').length,
+    totalAttended: attendanceReport?.summary.totalAttended ?? 0,
+    totalAbsent: attendanceReport?.summary.totalAbsent ?? 0,
   };
 
   return (

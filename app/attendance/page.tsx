@@ -232,7 +232,7 @@ export default function AttendancePage() {
       } finally {
         setIsSearching(false);
       }
-    }, 200);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [searchQuery, subjectId, levelId, date]);
@@ -264,6 +264,28 @@ export default function AttendancePage() {
         lessonDate: date,
         billingAction: billingAction || 'PAY_PER_LESSON',
       });
+      const selectedStudent = searchResults.find((student) => student.id === studentId);
+      if (res.attendance?.id && selectedStudent) {
+        setRecordedList((current) => [
+          ...current.filter((attendance) => attendance.id !== res.attendance.id),
+          {
+            id: res.attendance.id,
+            studentId,
+            lessonId: res.attendance.lessonId,
+            recordedById: user?.id,
+            userId: user?.id,
+            isVoided: false,
+            entryTimestamp: res.attendance.entryTimestamp,
+            student: selectedStudent,
+            lesson: { id: res.attendance.lessonId, levelId, date },
+            recordedBy: user ? { id: user.id, name: user.name } : undefined,
+          },
+        ]);
+        setAbsentList((current) => current.filter((student) => student.id !== studentId));
+        setLessonNumber(res.lessonNumber ?? lessonNumber);
+      } else {
+        await fetchLessonAttendance();
+      }
 
       // Clear search query
       setSearchQuery('');
@@ -303,7 +325,6 @@ export default function AttendancePage() {
         note: res.note,
       });
 
-      fetchLessonAttendance();
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر تسجيل الحضور'));
     } finally {
@@ -318,8 +339,29 @@ export default function AttendancePage() {
       setIsVoiding(true);
       setError(null);
       await api.post(`/attendance/${voidAttendanceId}/void`);
+      const voidedAttendance = recordedList.find((attendance) => attendance.id === voidAttendanceId);
+      const voidedStudent = voidedAttendance?.student;
+      setRecordedList((current) =>
+        current.map((attendance) =>
+          attendance.id === voidAttendanceId ? { ...attendance, isVoided: true } : attendance
+        )
+      );
+      if (
+        voidedAttendance &&
+        voidedStudent &&
+        !voidedStudent.deletedAt &&
+        !absentList.some((student) => student.id === voidedAttendance.studentId)
+      ) {
+        setAbsentList((current) => [
+          ...current,
+          {
+            id: voidedStudent.id,
+            studentNumber: voidedStudent.studentNumber,
+            fullName: voidedStudent.fullName,
+          },
+        ]);
+      }
       setVoidAttendanceId(null);
-      fetchLessonAttendance();
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر إلغاء الحضور'));
     } finally {

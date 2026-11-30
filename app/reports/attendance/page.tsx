@@ -53,7 +53,12 @@ function AttendanceReportContent() {
   // Lesson view filters
   const [date, setDate] = useState('');
   useEffect(() => {
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Cairo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date()));
   }, []);
   const [levelId, setLevelId] = useState('');
   const [levels, setLevels] = useState<Level[]>([]);
@@ -66,6 +71,8 @@ function AttendanceReportContent() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentReport, setStudentReport] = useState<StudentAttendanceReport | null>(null);
   const [studentReportMonth, setStudentReportMonth] = useState(() => getCurrentCairoMonth());
+  const [studentReportPage, setStudentReportPage] = useState(1);
+  const [studentReportPageSize, setStudentReportPageSize] = useState(20);
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,11 +113,21 @@ function AttendanceReportContent() {
   }, [fetchLessonReport]);
 
   // Load student report
-  const fetchStudentReport = useCallback(async (stuId: string) => {
+  const fetchStudentReport = useCallback(async (
+    stuId: string,
+    options: { month: string; page: number; pageSize: number }
+  ) => {
     try {
       setIsLoading(true);
       setError(null);
-      const rep = await api.get<StudentAttendanceReport>(`/attendance/student/${stuId}`);
+      const params = new URLSearchParams({
+        month: options.month,
+        page: options.page.toString(),
+        pageSize: options.pageSize.toString(),
+      });
+      const rep = await api.get<StudentAttendanceReport>(
+        `/attendance/student/${stuId}?${params.toString()}`
+      );
       setStudentReport(rep);
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل تقرير حضور الطالب');
@@ -126,7 +143,11 @@ function AttendanceReportContent() {
       api.get<Student>(`/students/${initialStudentId}`).then((stu) => {
         setSelectedStudent(stu);
       }).catch(() => {});
-      fetchStudentReport(initialStudentId);
+      fetchStudentReport(initialStudentId, {
+        month: getCurrentCairoMonth(),
+        page: 1,
+        pageSize: 20,
+      });
     }
   }, [initialStudentId, fetchStudentReport]);
 
@@ -149,7 +170,7 @@ function AttendanceReportContent() {
       } finally {
         setIsSearchingStudent(false);
       }
-    }, 250);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [studentSearchQuery]);
@@ -158,7 +179,12 @@ function AttendanceReportContent() {
     setSelectedStudent(stu);
     setStudentSearchQuery('');
     setStudentSearchResults([]);
-    fetchStudentReport(stu.id);
+    setStudentReportPage(1);
+    fetchStudentReport(stu.id, {
+      month: studentReportMonth,
+      page: 1,
+      pageSize: studentReportPageSize,
+    });
   };
 
   // Export CSV
@@ -214,16 +240,15 @@ function AttendanceReportContent() {
   const unrecordedCount = lessonReportData?.informationalAbsentList?.length || 0;
   const studentAttendanceRecords: StudentAttendanceReportItem[] =
     studentReport?.records ?? studentReport?.lessons ?? [];
-  const monthlyStudentAttendanceRecords = studentAttendanceRecords.filter(
-    (record) => record.date.slice(0, 7) === studentReportMonth
-  );
-  const monthlyStudentAttendanceSummary = {
-    totalHeld: monthlyStudentAttendanceRecords.length,
-    totalAttended: monthlyStudentAttendanceRecords.filter((record) => record.status === 'PRESENT')
-      .length,
-    totalAbsent: monthlyStudentAttendanceRecords.filter((record) => record.status === 'ABSENT')
-      .length,
+  const monthlyStudentAttendanceRecords = studentAttendanceRecords;
+  const monthlyStudentAttendanceSummary = studentReport?.summary ?? {
+    totalHeld: 0,
+    totalAttended: 0,
+    totalAbsent: 0,
   };
+  const studentReportTotal = studentReport?.total ?? monthlyStudentAttendanceRecords.length;
+  const studentReportTotalPages =
+    studentReport?.totalPages ?? studentReport?.pagination?.totalPages ?? 1;
 
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
@@ -591,13 +616,24 @@ function AttendanceReportContent() {
                       <input
                         type="month"
                         value={studentReportMonth}
-                        onChange={(event) => setStudentReportMonth(event.target.value)}
+                        onChange={(event) => {
+                          const month = event.target.value;
+                          setStudentReportMonth(month);
+                          setStudentReportPage(1);
+                          if (selectedStudent) {
+                            fetchStudentReport(selectedStudent.id, {
+                              month,
+                              page: 1,
+                              pageSize: studentReportPageSize,
+                            });
+                          }
+                        }}
                         className="min-h-11 rounded-lg border border-gray-200 bg-white px-2 text-xs"
                         aria-label="تصفية تقرير الحضور حسب الشهر"
                       />
                     </label>
                     <span className="text-xs text-gray-500">
-                      {monthlyStudentAttendanceRecords.length} حصة
+                      {studentReportTotal} حصة
                     </span>
                   </div>
                 </div>
@@ -705,6 +741,87 @@ function AttendanceReportContent() {
                     ))
                   )}
                 </div>
+
+                {studentReportTotal > 0 && (
+                  <div className="flex flex-col gap-3 border-t border-gray-100 bg-gray-50/50 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-gray-500 sm:justify-start">
+                      <span>
+                        عرض {(studentReportPage - 1) * studentReportPageSize + 1} إلى{' '}
+                        {Math.min(studentReportPage * studentReportPageSize, studentReportTotal)} من{' '}
+                        {studentReportTotal} حصة
+                      </span>
+                      <label className="flex items-center gap-2">
+                        <span>لكل صفحة:</span>
+                        <select
+                          value={studentReportPageSize}
+                          onChange={(event) => {
+                            const pageSize = Number(event.target.value);
+                            setStudentReportPageSize(pageSize);
+                            setStudentReportPage(1);
+                            if (selectedStudent) {
+                              fetchStudentReport(selectedStudent.id, {
+                                month: studentReportMonth,
+                                page: 1,
+                                pageSize,
+                              });
+                            }
+                          }}
+                          className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
+                        >
+                          <option value={10}>10</option>
+                          <option value={20}>20</option>
+                          <option value={50}>50</option>
+                        </select>
+                      </label>
+                    </div>
+                    {studentReportTotalPages > 1 && (
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={studentReportPage <= 1 || isLoading}
+                          onClick={() => {
+                            const page = Math.max(1, studentReportPage - 1);
+                            setStudentReportPage(page);
+                            if (selectedStudent) {
+                              fetchStudentReport(selectedStudent.id, {
+                                month: studentReportMonth,
+                                page,
+                                pageSize: studentReportPageSize,
+                              });
+                            }
+                          }}
+                          className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 disabled:opacity-50"
+                        >
+                          السابق
+                        </button>
+                        <span className="px-1 text-xs font-bold text-gray-700">
+                          {studentReportPage} / {studentReportTotalPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={studentReportPage >= studentReportTotalPages || isLoading}
+                          onClick={() => {
+                            const page = Math.min(
+                              studentReportTotalPages,
+                              studentReportPage + 1
+                            );
+                            setStudentReportPage(page);
+                            if (selectedStudent) {
+                              fetchStudentReport(selectedStudent.id, {
+                                month: studentReportMonth,
+                                page,
+                                pageSize: studentReportPageSize,
+                              });
+                            }
+                          }}
+                          className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 disabled:opacity-50"
+                        >
+                          التالي
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

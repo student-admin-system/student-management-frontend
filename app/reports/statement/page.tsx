@@ -59,7 +59,7 @@ function StatementReportContent() {
       } finally {
         setIsSearching(false);
       }
-    }, 250);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [searchQuery]);

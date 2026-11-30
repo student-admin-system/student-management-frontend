@@ -144,7 +144,7 @@ export default function StudentsPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchStudents();
-    }, 250);
+    }, 300);
     return () => clearTimeout(timer);
   }, [fetchStudents]);
 
