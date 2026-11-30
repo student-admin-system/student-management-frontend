@@ -141,7 +141,7 @@ export default function DebtorsReportPage() {
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
       {/* Title & Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -157,7 +157,7 @@ export default function DebtorsReportPage() {
           type="button"
           disabled={debtors.length === 0}
           onClick={handleExportCSV}
-          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-emerald-500/20 text-sm transition-all disabled:opacity-50 self-start sm:self-auto"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition-all hover:bg-emerald-700 disabled:opacity-50 self-start sm:self-auto"
         >
           <Download className="w-4 h-4" />
           <span>تصدير ملف Excel / CSV</span>
@@ -178,7 +178,7 @@ export default function DebtorsReportPage() {
 
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-gray-500 font-medium">إجمالي المبالغ المتأخرة</span>
-          <div className="mt-2 text-2xl font-extrabold text-rose-600 font-mono">
+          <div className="mt-2 break-words text-2xl font-extrabold text-rose-600 font-mono">
             {formatEGP(totalOutstanding)}
           </div>
         </div>
@@ -233,7 +233,80 @@ export default function DebtorsReportPage() {
 
       {/* Debtors Table */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="md:hidden p-3 space-y-3">
+          {isLoading ? (
+            <p className="py-8 text-center text-sm text-gray-400">جاري تحميل التقرير...</p>
+          ) : debtors.length === 0 ? (
+            <p className="py-8 text-center text-sm font-bold text-emerald-600">
+              لا توجد مبالغ متأخرة.
+            </p>
+          ) : (
+            debtors.map((d) => (
+              <article
+                key={d.studentId}
+                className="min-w-0 space-y-3 rounded-xl border border-gray-200 p-3"
+              >
+                <div className="flex min-w-0 items-start gap-2">
+                  <span className="shrink-0 rounded-lg bg-gray-100 px-2 py-1 font-mono text-xs font-bold text-gray-600">
+                    #{d.studentNumber}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/students/${d.studentId}`}
+                      className="break-words text-sm font-bold text-gray-900 hover:text-blue-600"
+                    >
+                      {d.fullName}
+                    </Link>
+                    {d.deletedAt && (
+                      <span className="mt-1 block w-fit rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                        محذوف من السجل النشط
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-rose-50 px-3 py-2">
+                  <span className="text-xs font-semibold text-rose-800">المبلغ المستحق</span>
+                  <span className="break-words text-left font-mono text-sm font-black text-rose-700">
+                    {formatEGP(d.totalUnpaid)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {!d.deletedAt && (
+                    <Link
+                      href={`/payments?studentId=${d.studentId}`}
+                      className="inline-flex min-h-11 items-center justify-center rounded-lg bg-teal-50 px-3 text-sm font-bold text-teal-700"
+                    >
+                      دفع
+                    </Link>
+                  )}
+                  {d.unpaidCharges.length > 0 && (
+                    <details className="min-w-0 rounded-lg border border-purple-100 bg-purple-50">
+                      <summary className="min-h-11 cursor-pointer px-3 py-3 text-center text-xs font-bold text-purple-700">
+                        إعفاء رسوم ({d.unpaidCharges.length})
+                      </summary>
+                      <div className="space-y-2 border-t border-purple-100 p-2">
+                        {d.unpaidCharges.map((charge) => (
+                          <button
+                            key={charge.id}
+                            type="button"
+                            onClick={() => setWaiveTarget(charge)}
+                            className="min-h-11 w-full break-words rounded-lg bg-white px-2 py-2 text-xs font-bold text-purple-700"
+                          >
+                            إعفاء {charge.billedMonth} ({formatEGP(charge.amount)})
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
@@ -314,7 +387,7 @@ export default function DebtorsReportPage() {
                             href={`/payments?studentId=${d.studentId}`}
                             className="inline-flex items-center gap-1 px-3 py-1 bg-teal-50 text-teal-700 hover:bg-teal-100 rounded-lg text-xs font-bold transition-colors"
                           >
-                            سداد الدفعة
+                            دفع
                           </Link>
                         )}
                       </div>

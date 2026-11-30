@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { Student, PaginatedResult, Subject, Level, StudentStatus } from '@/lib/types';
@@ -21,14 +20,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Users,
-  GraduationCap,
-  CreditCard,
-  FileText,
   Building,
 } from 'lucide-react';
 
 export default function StudentsPage() {
-  const { isAdmin } = useAuth();
   useProtected();
 
   // Data states
@@ -186,7 +181,7 @@ export default function StudentsPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-gray-200/80 shadow-xs">
         <div>
@@ -201,12 +196,12 @@ export default function StudentsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex max-w-full flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleExportCSV}
             disabled={students.length === 0}
-            className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold px-4 py-2.5 rounded-xl shadow-xs transition-all text-xs disabled:opacity-50"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-gray-700 shadow-xs transition-all hover:bg-gray-50 disabled:opacity-50 sm:flex-none"
             title="تصدير النتائج إلى ملف Excel / CSV"
           >
             <Download className="w-4 h-4 text-gray-500" />
@@ -215,7 +210,7 @@ export default function StudentsPage() {
 
           <Link
             href="/students/new"
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-blue-500/20 transition-all text-sm"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 sm:flex-none"
           >
             <UserPlus className="w-4 h-4" />
             <span>تسجيل طالب جديد</span>
@@ -349,7 +344,55 @@ export default function StudentsPage() {
 
       {/* Students Data Table Card */}
       <div className="bg-white rounded-3xl border border-gray-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-gray-100 md:hidden">
+          {isLoading ? (
+            <div className="py-12 text-center text-sm font-semibold text-gray-500">
+              جاري تحميل الطلاب...
+            </div>
+          ) : students.length === 0 ? (
+            <div className="space-y-3 px-4 py-10 text-center">
+              <p className="text-sm font-bold text-gray-700">لا يوجد طلاب مطابقون</p>
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="min-h-11 rounded-xl bg-blue-50 px-4 text-xs font-bold text-blue-700"
+                >
+                  إعادة ضبط الفلاتر
+                </button>
+              )}
+            </div>
+          ) : (
+            students.map((student) => {
+              const balance = Number(student.outstandingBalance ?? 0);
+
+              return (
+                <div key={student.id} className="flex min-w-0 items-center gap-3 px-3 py-4">
+                  <span className="shrink-0 rounded-lg bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-700">
+                    #{student.studentNumber}
+                  </span>
+                  <Link
+                    href={`/students/${student.id}`}
+                    className="min-w-0 flex-1 break-words text-sm font-bold text-gray-900 hover:text-blue-600"
+                  >
+                    {student.fullName}
+                  </Link>
+                  <span
+                    className={`max-w-28 shrink-0 break-words rounded-lg px-2 py-1 text-center text-[11px] font-bold ${
+                      balance > 0
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {balance > 0 ? `مستحق ${formatEGP(balance)}` : 'خالص'}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50/80 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
@@ -358,13 +401,12 @@ export default function StudentsPage() {
                 <th className="py-3.5 px-4">المادة والمستوى</th>
                 <th className="py-3.5 px-4">الموقف المالي</th>
                 <th className="py-3.5 px-4">الحالة</th>
-                <th className="py-3.5 px-4 text-center w-36">إجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-gray-400">
+                  <td colSpan={5} className="py-16 text-center text-gray-400">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
                       <span className="text-sm font-semibold text-gray-500">
@@ -375,7 +417,7 @@ export default function StudentsPage() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-gray-500">
+                  <td colSpan={5} className="py-16 text-center text-gray-500">
                     <div className="flex flex-col items-center justify-center gap-3 max-w-sm mx-auto">
                       <div className="w-12 h-12 bg-gray-100 text-gray-400 rounded-2xl flex items-center justify-center">
                         <Users className="w-6 h-6" />
@@ -449,14 +491,10 @@ export default function StudentsPage() {
                       {/* Financial Balance */}
                       <td className="py-3.5 px-4">
                         {balance > 0 ? (
-                          <Link
-                            href={`/payments?studentId=${student.id}`}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-extrabold transition-colors"
-                            title="تسجيل سداد مستحقات"
-                          >
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-extrabold">
                             <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
                             <span>{formatEGP(balance)}</span>
-                          </Link>
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -478,34 +516,6 @@ export default function StudentsPage() {
                         )}
                       </td>
 
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <Link
-                            href={`/students/${student.id}`}
-                            className="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-xs transition-colors"
-                            title="عرض وتعديل الملف"
-                          >
-                            الملف
-                          </Link>
-
-                          <Link
-                            href={`/reports/statement?studentId=${student.id}`}
-                            className="p-1.5 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-gray-100 transition-colors"
-                            title="كشف حساب مالي"
-                          >
-                            <FileText className="w-4 h-4" />
-                          </Link>
-
-                          <Link
-                            href={`/payments?studentId=${student.id}`}
-                            className="p-1.5 rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
-                            title="سداد دفعة"
-                          >
-                            <CreditCard className="w-4 h-4" />
-                          </Link>
-                        </div>
-                      </td>
                     </tr>
                   );
                 })

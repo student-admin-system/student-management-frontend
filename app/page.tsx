@@ -20,7 +20,6 @@ import {
 
 interface DashboardStats {
   businessName?: string;
-  activeStudentsCount?: number;
   todayAttendanceCount?: number;
   attendanceTodayCount?: number;
   totalOutstandingBalance?: string | number;
@@ -103,8 +102,8 @@ export default function DashboardPage() {
 
       {/* KPI Cards */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          {Array.from({ length: isAdmin ? 3 : 2 }, (_, i) => (
             <div
               key={i}
               className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs animate-pulse h-32"
@@ -112,25 +111,7 @@ export default function DashboardPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Active Students */}
-          <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <span className="text-gray-500 font-medium text-sm">الطلاب النشطون</span>
-              <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl">
-                <Users className="w-6 h-6" />
-              </div>
-            </div>
-            <div className="mt-4 flex items-baseline">
-              <div>
-                <span className="text-3xl font-extrabold text-gray-900">
-                  {stats?.activeStudentsCount ?? 0}
-                </span>
-                <span className="text-xs text-gray-500 mr-1.5">طالب</span>
-              </div>
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Today's Attendance */}
           <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">

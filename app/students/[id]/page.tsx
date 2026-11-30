@@ -22,13 +22,11 @@ import {
   Edit,
   Trash2,
   AlertTriangle,
-  History,
   UserX,
   UserCheck,
   CheckCircle,
   Receipt,
   Banknote,
-  Clock,
   RotateCcw,
   Hash,
   XCircle,
@@ -102,6 +100,7 @@ function StudentDetailContent() {
   const [isChangingBillingMethod, setIsChangingBillingMethod] = useState(false);
   const currentCairoMonth = getCurrentCairoMonth();
   const [attendanceMonth, setAttendanceMonth] = useState(currentCairoMonth);
+  const [billingMonth, setBillingMonth] = useState(currentCairoMonth);
 
   const fetchStudent = useCallback(async () => {
     if (!studentId) return;
@@ -303,6 +302,11 @@ function StudentDetailContent() {
   const allCharges = student.charges || [];
   const activeCharges = allCharges.filter((charge) => charge.status !== 'VOIDED');
   const voidedCharges = allCharges.filter((charge) => charge.status === 'VOIDED');
+  const billingStates = student.billingStates || [];
+  const monthlyBillingStates = billingStates.filter((state) => state.month === billingMonth);
+  const paymentGroups = student.paymentGroups || [];
+  const activePaymentGroups = paymentGroups.filter((group) => !group.isVoided);
+  const voidedPaymentGroups = paymentGroups.filter((group) => group.isVoided);
   const attendanceRecords = attendanceReport?.records ?? attendanceReport?.lessons ?? [];
   const monthlyAttendanceRecords = attendanceRecords.filter(
     (record) => record.date.slice(0, 7) === attendanceMonth
@@ -494,16 +498,28 @@ function StudentDetailContent() {
       </div>
 
       {/* Monthly Billing States & Reopen Month (SRS v2.0 - Admin Only) */}
-      {student.billingStates && student.billingStates.length > 0 && (
+      {billingStates.length > 0 && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-          <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-bold text-gray-900 flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-indigo-600" />
               <span>طريقة المحاسبة الشهرية وحالة القفل</span>
             </h3>
-            <span className="text-xs text-gray-500">
-              {student.billingStates.length} شهر مسجل
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                <span>الشهر</span>
+                <input
+                  type="month"
+                  value={billingMonth}
+                  onChange={(event) => setBillingMonth(event.target.value)}
+                  className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs"
+                  aria-label="تصفية طريقة المحاسبة حسب الشهر"
+                />
+              </label>
+              <span className="text-xs text-gray-500">
+                {monthlyBillingStates.length} شهر في العرض
+              </span>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -518,7 +534,17 @@ function StudentDetailContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {student.billingStates.map((st) => (
+                {monthlyBillingStates.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={canManageFinancial ? 5 : 4}
+                      className="px-4 py-8 text-center text-gray-400"
+                    >
+                      لا توجد طريقة محاسبة مسجلة لشهر {billingMonth}
+                    </td>
+                  </tr>
+                ) : (
+                  monthlyBillingStates.map((st) => (
                   <tr key={st.id} className="hover:bg-gray-50/50">
                     <td className="py-3 px-2 sm:px-4 font-mono font-bold text-gray-800">{st.month}</td>
                     <td className="py-3 px-2 sm:px-4">
@@ -589,7 +615,8 @@ function StudentDetailContent() {
                       </td>
                     )}
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -813,17 +840,17 @@ function StudentDetailContent() {
 
       {/* Payments History Section */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-gray-900 flex items-center gap-2">
             <Banknote className="w-5 h-5 text-emerald-600" />
             <span>سجل المدفوعات المسددة</span>
           </h3>
           <span className="text-xs text-gray-500">
-            {student.paymentGroups?.length || 0} دفعة
+            {activePaymentGroups.length} دفعة
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
@@ -836,14 +863,14 @@ function StudentDetailContent() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {!student.paymentGroups || student.paymentGroups.length === 0 ? (
+              {activePaymentGroups.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-gray-400">
-                    لا توجد مدفوعات مسجلة
+                  <td colSpan={isAdmin ? 6 : 5} className="py-8 text-center text-gray-400">
+                    لا توجد مدفوعات مؤكدة
                   </td>
                 </tr>
               ) : (
-                student.paymentGroups.map((group) => (
+                activePaymentGroups.map((group) => (
                   <tr key={group.id} className="hover:bg-gray-50/50">
                     <td className="py-3 px-2 sm:px-4 font-semibold text-gray-700 whitespace-nowrap">
                       {group.receivedOn}
@@ -858,15 +885,9 @@ function StudentDetailContent() {
                       {group.payments?.length || 0} بنود رسوم
                     </td>
                     <td className="py-3 px-2 sm:px-4">
-                      {group.isVoided ? (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-500 line-through">
-                          ملغاة
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
-                          مؤكدة
-                        </span>
-                      )}
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                        مؤكدة
+                      </span>
                     </td>
                     {isAdmin && (
                       <td className="py-3 px-2 sm:px-4 text-center">
@@ -887,51 +908,57 @@ function StudentDetailContent() {
             </tbody>
           </table>
         </div>
-      </div>
 
-      {/* Histories: Combination & Status */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Combination History */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6">
-          <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <History className="w-5 h-5 text-purple-600" />
-            <span>سجل المستويات والمواد (شهرياً)</span>
-          </h3>
-          <ul className="divide-y divide-gray-100 text-sm">
-            {student.combinationHistories?.map((h) => (
-              <li key={h.id} className="py-2.5 flex justify-between items-center">
-                <span className="font-mono font-bold text-gray-700">{h.month}</span>
-                <span className="font-semibold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-lg text-xs">
-                  {h.level?.name || 'مستوى'}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <div className="md:hidden p-3 space-y-2">
+          {activePaymentGroups.length === 0 ? (
+            <p className="py-5 text-center text-sm text-gray-400">لا توجد مدفوعات مؤكدة</p>
+          ) : (
+            activePaymentGroups.map((group) => (
+              <div
+                key={group.id}
+                className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-100 p-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-gray-500">{group.receivedOn}</p>
+                  <p className="mt-1 break-words font-bold text-emerald-700">
+                    {formatEGP(group.totalAmount)}
+                  </p>
+                </div>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setVoidPaymentGroupId(group.id)}
+                    className="min-h-11 shrink-0 rounded-lg bg-red-50 px-3 text-xs font-bold text-red-700"
+                  >
+                    إلغاء
+                  </button>
+                )}
+              </div>
+            ))
+          )}
         </div>
 
-        {/* Status History */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6">
-          <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-indigo-600" />
-            <span>سجل تغييرات الحالة</span>
-          </h3>
-          <ul className="divide-y divide-gray-100 text-sm">
-            {student.statusHistories?.map((s) => (
-              <li key={s.id} className="py-2.5 flex justify-between items-center">
-                <span className="font-mono text-gray-600">{s.effectiveDate}</span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                    s.status === 'ACTIVE'
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-gray-100 text-gray-600'
-                  }`}
+        {voidedPaymentGroups.length > 0 && (
+          <details className="mx-3 mb-3 rounded-xl border border-gray-200 bg-gray-50">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-gray-600">
+              عرض المدفوعات الملغاة ({voidedPaymentGroups.length})
+            </summary>
+            <ul className="divide-y divide-gray-200 px-4">
+              {voidedPaymentGroups.map((group) => (
+                <li
+                  key={group.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                 >
-                  {s.status === 'ACTIVE' ? 'نشط' : 'غير نشط'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+                  <span className="text-gray-600">{group.receivedOn}</span>
+                  <span className="font-bold text-gray-500">{formatEGP(group.totalAmount)}</span>
+                  <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-bold text-gray-600">
+                    ملغاة
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
 
       {/* Edit Modal (FR-STU-07) */}

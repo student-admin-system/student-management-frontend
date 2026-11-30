@@ -761,8 +761,9 @@ export default function AttendancePage() {
         </div>
 
         {activeTab === 'recorded' ? (
-          <div className="overflow-x-auto max-w-full">
-            <table className="w-full min-w-[560px] text-right text-sm">
+          <>
+            <div className="hidden max-w-full overflow-x-auto md:block">
+              <table className="w-full min-w-[560px] text-right text-sm">
               <thead className="bg-gray-50/70 text-gray-600 text-xs font-bold border-b border-gray-200">
                 <tr>
                   <th className="py-3 px-4">رقم الطالب</th>
@@ -833,8 +834,61 @@ export default function AttendancePage() {
                   ))
                 )}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+
+            <div className="md:hidden p-3 space-y-2">
+              {isLoadingRecorded ? (
+                <p className="py-8 text-center text-sm text-gray-400">جاري تحميل الحضور...</p>
+              ) : recordedList.length === 0 ? (
+                <p className="py-8 text-center text-sm text-gray-400">
+                  لم يتم تسجيل أي طالب بعد في هذا الدرس والتاريخ
+                </p>
+              ) : (
+                recordedList.map((att) => (
+                  <div
+                    key={att.id}
+                    className={`min-w-0 rounded-xl border p-3 ${
+                      att.isVoided
+                        ? 'border-gray-200 bg-gray-50 opacity-70'
+                        : 'border-gray-200/70 bg-white'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className="shrink-0 rounded-lg bg-gray-100 px-2 py-1 font-mono text-xs font-bold text-gray-600">
+                        #{att.student?.studentNumber ?? '-'}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-bold text-gray-900">
+                          {att.student?.fullName || 'اسم غير متاح'}
+                        </p>
+                        {att.student?.deletedAt && (
+                          <span className="mt-1 block w-fit rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                            محذوف من السجل النشط
+                          </span>
+                        )}
+                        {att.isVoided && (
+                          <span className="mt-1 block w-fit rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                            ملغي
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {!att.isVoided && (
+                      <button
+                        type="button"
+                        onClick={() => setVoidAttendanceId(att.id)}
+                        className="mt-3 min-h-11 w-full rounded-lg bg-rose-50 px-3 text-xs font-bold text-rose-700"
+                        title="إلغاء الحضور (نفس اليوم للقائم بالتسجيل، أو في أي وقت للمدير)"
+                      >
+                        إلغاء
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         ) : (
           /* Absent List Tab */
           <div className="p-4 sm:p-6 space-y-3">
@@ -852,18 +906,18 @@ export default function AttendancePage() {
                     key={stu.id}
                     className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl flex items-center justify-between gap-2"
                   >
-                    <div className="flex items-center gap-2 overflow-hidden">
-                      <span className="font-mono text-xs font-bold text-gray-500">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <span className="shrink-0 font-mono text-xs font-bold text-gray-500">
                         #{stu.studentNumber}
                       </span>
-                      <span className="text-xs font-bold text-gray-800 truncate">
+                      <span className="min-w-0 break-words text-xs font-bold text-gray-800">
                         {stu.fullName}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRecord(stu.id, stu.fullName)}
-                      className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 transition-colors cursor-pointer"
+                      className="min-h-11 shrink-0 rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white transition-colors hover:bg-blue-700 cursor-pointer"
                     >
                       تسجيل
                     </button>
