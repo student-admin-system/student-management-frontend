@@ -17,10 +17,14 @@ import {
   FileBarChart,
   ArrowUpLeft,
   ClipboardList,
+  Copy,
+  ExternalLink,
+  Share2,
 } from 'lucide-react';
 
 interface DashboardStats {
   businessName?: string;
+  tenantSlug?: string;
   todayAttendanceCount?: number;
   attendanceTodayCount?: number;
   totalOutstandingBalance?: string | number;
@@ -35,6 +39,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [portalNotice, setPortalNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -64,6 +69,30 @@ export default function DashboardPage() {
   }
 
   const displayName = isAdmin ? (stats?.businessName || user.name) : user.name;
+  const portalName = stats?.businessName || user.name;
+  const portalUrl = stats?.tenantSlug && typeof window !== 'undefined'
+    ? `${window.location.origin}/parent/${encodeURIComponent(stats.tenantSlug)}`
+    : '';
+
+  const copyPortalUrl = async () => {
+    if (!portalUrl) return;
+    try {
+      await navigator.clipboard.writeText(portalUrl);
+      setPortalNotice('تم نسخ رابط بوابة ولي الأمر');
+    } catch {
+      setPortalNotice('تعذر النسخ تلقائياً. افتح الرابط وانسخه من شريط العنوان.');
+    }
+  };
+
+  const sharePortalUrl = async () => {
+    if (!portalUrl) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: `بوابة ${displayName}`, url: portalUrl }); }
+      catch { /* A dismissed share sheet is not an error. */ }
+    } else {
+      await copyPortalUrl();
+    }
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300 overflow-x-hidden">
@@ -98,6 +127,27 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {portalUrl && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="font-bold text-blue-950">بوابة ولي الأمر الخاصة بـ {portalName}</h2>
+            <p className="mt-1 break-all text-xs text-blue-800">{portalUrl}</p>
+            {portalNotice && <p className="mt-1 text-xs font-semibold text-emerald-800" role="status">{portalNotice}</p>}
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <a href={portalUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-sm font-bold text-blue-800 shadow-xs">
+              <ExternalLink className="h-4 w-4" /> فتح
+            </a>
+            <button type="button" onClick={copyPortalUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-sm font-bold text-blue-800 shadow-xs">
+              <Copy className="h-4 w-4" /> نسخ
+            </button>
+            <button type="button" onClick={sharePortalUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-3 text-sm font-bold text-white shadow-xs">
+              <Share2 className="h-4 w-4" /> مشاركة
+            </button>
+          </div>
+        </section>
+      )}
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 

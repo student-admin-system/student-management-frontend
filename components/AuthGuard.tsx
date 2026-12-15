@@ -9,7 +9,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const isPublicRoute = pathname === '/login' || pathname === '/parent';
+  const isPublicRoute = pathname === '/login' || pathname === '/parent' || pathname.startsWith('/parent/');
 
   useEffect(() => {
     if (!isLoading && !user && !isPublicRoute) {
