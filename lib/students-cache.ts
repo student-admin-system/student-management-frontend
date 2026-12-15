@@ -17,6 +17,11 @@ const MAX_CACHED_QUERIES = 30;
 
 const studentsPages = new Map<string, CachedStudentsPage>();
 let cachedSubjects: CachedSubjects | null = null;
+let directoryCacheVersion = 0;
+
+export function getDirectoryCacheVersion(): number {
+  return directoryCacheVersion;
+}
 
 export function getCachedStudentsPage(
   queryKey: string,
@@ -33,8 +38,10 @@ export function getCachedStudentsPage(
 
 export function setCachedStudentsPage(
   queryKey: string,
-  value: Omit<CachedStudentsPage, 'fetchedAt'>
+  value: Omit<CachedStudentsPage, 'fetchedAt'>,
+  expectedVersion = directoryCacheVersion
 ): void {
+  if (expectedVersion !== directoryCacheVersion) return;
   if (studentsPages.size >= MAX_CACHED_QUERIES && !studentsPages.has(queryKey)) {
     const oldestKey = studentsPages.keys().next().value;
     if (oldestKey !== undefined) {
@@ -56,7 +63,8 @@ export function getCachedSubjects(ttlMs = DEFAULT_TTL_MS): Subject[] | null {
   return cachedSubjects.data;
 }
 
-export function setCachedSubjects(data: Subject[]): void {
+export function setCachedSubjects(data: Subject[], expectedVersion = directoryCacheVersion): void {
+  if (expectedVersion !== directoryCacheVersion) return;
   cachedSubjects = {
     data,
     fetchedAt: Date.now(),
@@ -72,6 +80,7 @@ export function invalidateSubjectsCache(): void {
 }
 
 export function clearStudentsDirectoryCache(): void {
+  directoryCacheVersion += 1;
   studentsPages.clear();
   cachedSubjects = null;
 }

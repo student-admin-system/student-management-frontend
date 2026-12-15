@@ -292,3 +292,12 @@ Monthly billing is streamlined into real-time operational workflows at attendanc
 - **D4** Enrollment-date lock applies when student has non-voided attendance or charges.
 - **D6** Terminology: payment group replaces receipt; identified by student, Received On, and total amount.
 - **D7** Lesson Informational Absent List: active students on lesson date in that combination who did not attend.
+
+## 12. Phase 3 — Platform Super Admin
+
+- **FR-PLAT-01** Platform owner has a dedicated database-backed Super Admin identity, login at `/super-admin/login`, and dashboard at `/super-admin`, isolated from tenant `ADMIN`/`ASSISTANT` identities and tokens.
+- **FR-PLAT-02** Platform accounts are created/updated only through a backend CLI against the `SuperAdmin` database table, never bootstrapped from login environment variables. Platform sessions are short-lived and revocable by session version. The owner can change their password and recovery is server-side only.
+- **FR-PLAT-03** Super Admin can search, filter, and paginate tenants; view owner details/status, staff count, active and total student counts; and inspect tenant metrics/user roster read-only without impersonation.
+- **FR-PLAT-04** Super Admin can provision a tenant with its initial owner and business name atomically, edit its name, update owner username/password, and activate/deactivate it. Provisioning creates no academic/financial defaults.
+- **FR-PLAT-05** Super Admin can permanently delete a tenant and its tenant-owned data only after exact-tenant confirmation in the UI. Tenant slug is immutable and validated against reserved values.
+- **FR-PLAT-06** Platform mutations, provisioning, authentication, and inspection are rate-limited/audited as specified by the product decisions. Audit records are persistent. The server-to-server `PLATFORM_TENANT_CREATION_KEY` is never exposed to browser code.

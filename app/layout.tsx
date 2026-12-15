@@ -5,6 +5,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { Navbar } from '@/components/Navbar';
 import { AuthGuard } from '@/components/AuthGuard';
+import { PlatformAuthProvider } from '@/lib/platform-auth';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -43,7 +44,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={cairo.variable}>
       <body className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased flex flex-col selection:bg-blue-600 selection:text-white">
-        <AuthProvider>
+        <PlatformAuthProvider><AuthProvider>
           <Suspense fallback={null}>
             <Navbar />
           </Suspense>
@@ -54,7 +55,7 @@ export default function RootLayout({
               </AuthGuard>
             </Suspense>
           </main>
-        </AuthProvider>
+        </AuthProvider></PlatformAuthProvider>
       </body>
     </html>
   );

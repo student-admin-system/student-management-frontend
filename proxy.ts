@@ -18,6 +18,21 @@ export function proxy(request: NextRequest) {
   }
 
   const token = request.cookies.get('token')?.value;
+  const platformToken = request.cookies.get('platformToken')?.value;
+  const isPlatformRoute = pathname === '/super-admin' || pathname.startsWith('/super-admin/');
+
+  if (isPlatformRoute) {
+    if (pathname === '/super-admin/login') {
+      if (platformToken) return NextResponse.redirect(new URL('/super-admin', request.url));
+      if (token) return NextResponse.redirect(new URL('/', request.url));
+      return NextResponse.next();
+    }
+    if (token && !platformToken) return NextResponse.redirect(new URL('/', request.url));
+    if (!platformToken) return NextResponse.redirect(new URL('/super-admin/login', request.url));
+    return NextResponse.next();
+  }
+
+  if (platformToken && !token) return NextResponse.redirect(new URL('/super-admin', request.url));
 
   // Login page access
   if (pathname === '/login') {
@@ -25,6 +40,7 @@ export function proxy(request: NextRequest) {
     if (token) {
       return NextResponse.redirect(new URL('/', request.url));
     }
+    if (platformToken) return NextResponse.redirect(new URL('/super-admin', request.url));
     return NextResponse.next();
   }
 

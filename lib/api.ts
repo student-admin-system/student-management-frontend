@@ -38,6 +38,13 @@ export function removeToken(): void {
   clearStudentsDirectoryCache();
 }
 
+export function removePlatformToken(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem('platformToken');
+  localStorage.removeItem('platformUser');
+  document.cookie = 'platformToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+}
+
 export function getStoredUser(): unknown | null {
   if (typeof window === 'undefined') return null;
   const raw = localStorage.getItem('user');

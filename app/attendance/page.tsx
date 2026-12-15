@@ -47,9 +47,8 @@ export default function AttendancePage() {
   } | null>(null);
   const [isLoadingStructure, setIsLoadingStructure] = useState(true);
 
-  // Dynamic lesson number & backdated lesson existence check
+  // Dynamic lesson number
   const [lessonNumber, setLessonNumber] = useState<number | null>(null);
-  const [noLessonOnDate, setNoLessonOnDate] = useState(false);
 
   // Student search
   const [searchQuery, setSearchQuery] = useState('');
@@ -152,7 +151,6 @@ export default function AttendancePage() {
     setRecordedTotal(0);
     setAbsentTotal(0);
     setLessonNumber(null);
-    setNoLessonOnDate(false);
     setError(null);
   };
 
@@ -168,7 +166,6 @@ export default function AttendancePage() {
     setRecordedTotal(0);
     setAbsentTotal(0);
     setLessonNumber(null);
-    setNoLessonOnDate(false);
     setError(null);
   };
 
@@ -189,7 +186,7 @@ export default function AttendancePage() {
     loadFee();
   }, [subjectId, levelId, date]);
 
-  // Load lesson attendances & absent list (with dynamic lesson numbering and backdated existence check)
+  // Load lesson attendances & eligible roster for any selected non-future date.
   const fetchLessonAttendance = useCallback(async (pageOverrides?: {
     recordedPage?: number;
     absentPage?: number;
@@ -209,50 +206,35 @@ export default function AttendancePage() {
         `/attendance/lesson?${params.toString()}`
       );
       
-      const isPast = cairoToday ? date < cairoToday : false;
-      const exists = res ? (res.lessonExists ?? (res.lesson !== null)) : false;
-
-      if (isPast && !exists) {
-        setNoLessonOnDate(true);
+      if (res && res.attendances) {
+        setRecordedList(res.attendances || []);
+        setAbsentList(res.informationalAbsentList || []);
+        setRecordedTotal(
+          res.recordedTotal ?? res.recordedPagination?.totalItems ?? res.attendances.length
+        );
+        setAbsentTotal(
+          res.absentTotal ??
+            res.absentPagination?.totalItems ??
+            res.informationalAbsentList?.length ??
+            0
+        );
+        setRecordedTotalPages(res.recordedPagination?.totalPages ?? 1);
+        setAbsentTotalPages(res.absentPagination?.totalPages ?? 1);
+        setLessonNumber(res.lessonNumber ?? null);
+      } else if (Array.isArray(res)) {
+        setRecordedList(res);
+        setAbsentList([]);
+        setRecordedTotal(res.length);
+        setAbsentTotal(0);
+        setRecordedTotalPages(1);
+        setAbsentTotalPages(1);
+      } else {
         setRecordedList([]);
         setAbsentList([]);
         setRecordedTotal(0);
         setAbsentTotal(0);
         setRecordedTotalPages(1);
         setAbsentTotalPages(1);
-        setLessonNumber(null);
-      } else {
-        setNoLessonOnDate(false);
-        if (res && res.attendances) {
-          setRecordedList(res.attendances || []);
-          setAbsentList(res.informationalAbsentList || []);
-          setRecordedTotal(
-            res.recordedTotal ?? res.recordedPagination?.totalItems ?? res.attendances.length
-          );
-          setAbsentTotal(
-            res.absentTotal ??
-              res.absentPagination?.totalItems ??
-              res.informationalAbsentList?.length ??
-              0
-          );
-          setRecordedTotalPages(res.recordedPagination?.totalPages ?? 1);
-          setAbsentTotalPages(res.absentPagination?.totalPages ?? 1);
-          setLessonNumber(res.lessonNumber ?? null);
-        } else if (Array.isArray(res)) {
-          setRecordedList(res);
-          setAbsentList([]);
-          setRecordedTotal(res.length);
-          setAbsentTotal(0);
-          setRecordedTotalPages(1);
-          setAbsentTotalPages(1);
-        } else {
-          setRecordedList([]);
-          setAbsentList([]);
-          setRecordedTotal(0);
-          setAbsentTotal(0);
-          setRecordedTotalPages(1);
-          setAbsentTotalPages(1);
-        }
       }
     } catch {
       setRecordedList([]);
@@ -312,11 +294,6 @@ export default function AttendancePage() {
   ) => {
     if (!subjectId || !levelId || !date) {
       setError('يرجى اختيار المادة الدراسية والمستوى والتاريخ أولاً');
-      return;
-    }
-
-    if (noLessonOnDate) {
-      setError('لا توجد حصة لهذا المستوى في التاريخ المحدد. لا يمكن تسجيل الحضور في تاريخ سابق دون انعقاد حصة مسبقاً.');
       return;
     }
 
@@ -464,6 +441,7 @@ export default function AttendancePage() {
           <input
             type="date"
             value={date}
+            max={cairoToday || undefined}
             onChange={(e) => {
               setDate(e.target.value);
               setRecordedPage(1);
@@ -471,6 +449,7 @@ export default function AttendancePage() {
             }}
             className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
           />
+          <p className="mt-1 text-xs text-gray-500">يمكن تسجيل الحضور لأي تاريخ سابق؛ لا يمكن اختيار تاريخ مستقبلي.</p>
         </div>
 
         {/* Subject */}
@@ -599,37 +578,20 @@ export default function AttendancePage() {
           </div>
         )}
 
-        {noLessonOnDate && (
-          <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm font-bold flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-            <span>
-              لا توجد حصة لهذا المستوى في التاريخ المحدد ({date}). لا يمكن تسجيل الحضور في تاريخ سابق دون وجود حصة مسجلة مسبقاً.
-            </span>
-          </div>
-        )}
-
         <div className="relative min-w-0">
           <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-gray-400">
             <Search className="w-5 h-5" />
           </div>
           <input
             type="text"
-            disabled={!hasSelection || noLessonOnDate}
+            disabled={!hasSelection}
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setSearchPage(1);
             }}
-            placeholder={
-              !hasSelection
-                ? 'اختر المادة والمستوى أولاً لتفعيل البحث'
-                : noLessonOnDate
-                ? 'لا يمكن تسجيل الحضور - لم تنعقد حصة في هذا التاريخ'
-                : 'ابحث برقم الطالب أو اسمه لتسجيل الحضور...'
-            }
-            className={`w-full max-w-full pr-12 pl-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all shadow-inner ${
-              !hasSelection || noLessonOnDate ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
+            placeholder={!hasSelection ? 'اختر المادة والمستوى أولاً لتفعيل البحث' : 'ابحث برقم الطالب أو اسمه لتسجيل الحضور...'}
+            className={`w-full max-w-full pr-12 pl-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all shadow-inner ${!hasSelection ? 'opacity-50 cursor-not-allowed' : ''}`}
           />
         </div>
 

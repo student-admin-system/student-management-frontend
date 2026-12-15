@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { User } from './types';
-import { api, getToken, setToken, removeToken, getStoredUser, setStoredUser, removeStoredUser } from './api';
+import { api, getToken, setToken, removeToken, getStoredUser, setStoredUser, removeStoredUser, removePlatformToken } from './api';
 
 interface AuthContextType {
   user: User | null;
@@ -55,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const login = async (username: string, password: string): Promise<User> => {
+    removePlatformToken();
     const res = await api.post<{ token: string; user: User }>('/auth/login', {
       username,
       password,

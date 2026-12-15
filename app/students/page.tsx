@@ -8,6 +8,7 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import {
   getCachedStudentsPage,
   getCachedSubjects,
+  getDirectoryCacheVersion,
   setCachedStudentsPage,
   setCachedSubjects,
 } from '@/lib/students-cache';
@@ -88,11 +89,12 @@ export default function StudentsPage() {
       return;
     }
     let cancelled = false;
+    const cacheVersion = getDirectoryCacheVersion();
     async function loadSubjects() {
       try {
         const data = await api.get<Subject[]>('/subjects');
         const list = data || [];
-        setCachedSubjects(list);
+        setCachedSubjects(list, cacheVersion);
         if (!cancelled) {
           setSubjects(list);
         }
@@ -163,6 +165,7 @@ export default function StudentsPage() {
   // Fetch students with cache check and search debounce
   useEffect(() => {
     let cancelled = false;
+    const cacheVersion = getDirectoryCacheVersion();
 
     const loadStudents = async () => {
       const cached = getCachedStudentsPage(queryString);
@@ -188,7 +191,7 @@ export default function StudentsPage() {
           data: rows,
           total: resolvedTotal,
           totalPages: resolvedTotalPages,
-        });
+        }, cacheVersion);
         if (!cancelled) {
           setStudents(rows);
           setTotalPages(resolvedTotalPages);

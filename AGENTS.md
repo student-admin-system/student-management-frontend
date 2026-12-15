@@ -14,7 +14,7 @@ Next.js 16 (App Router) + React 19 + Tailwind CSS 4 Arabic RTL frontend and PWA 
 
 ## Architecture & Conventions
 
-- **Next.js 16 Config (`next.config.ts`, `proxy.ts`):** Uses `cacheComponents`, `partialPrefetching`, and `@tailwindcss/turbopack`. `proxy.ts` replaces `middleware.ts` (do not add `middleware.ts`) and checks the `token` cookie for all pages except `/parent`, `/parent/[slug]`, `/login`, and static assets.
+- **Next.js 16 Config (`next.config.ts`, `proxy.ts`):** Uses `cacheComponents`, `partialPrefetching`, and `@tailwindcss/turbopack`. `proxy.ts` replaces `middleware.ts` (do not add `middleware.ts`) and checks the tenant `token` or separate `platformToken` cookie according to the requested route; parent pages and static assets remain public.
 - **Client-Side Data & Auth:** Pages are `'use client'` components wrapped by `AuthProvider` (`lib/auth-context.tsx`) and `AuthGuard` (`components/AuthGuard.tsx`), with `useProtected(requireAdmin?)` (`lib/use-protected.ts`). `lib/api.ts` prefixes `/api` onto `NEXT_PUBLIC_API_URL` (`http://localhost:4000`), sends the JWT Bearer token from `localStorage`, and throws `ApiError`.
 - **Arabic RTL, Western Digits & Zero Horizontal Scroll:** `app/layout.tsx` sets `lang="ar" dir="rtl"` with the `Cairo` Google font. `app/globals.css` enforces `font-variant-numeric: tabular-nums`, and `lib/format.ts` (`formatEGP`, `formatNumber`) formats numbers with `en-US` Western digits and `ج.م`. Pages use mobile-first layouts (`overflow-x-hidden`, `min-w-0`, `max-w-full`). Error codes/messages are mapped to Arabic in `lib/errors.ts`.
 
@@ -63,4 +63,10 @@ npx playwright test          # E2E tests in e2e/critical-flows.spec.ts (requires
 - Keep `subjectId` in URLs and API calls whenever a route is opened from a specific subject/level context; do not treat a level as if it belongs to one subject.
 - Attendance and reports use `YYYY-MM-DD` / `YYYY-MM` in Cairo time. Paginated lists default to 20 per page and should preserve active search/filter parameters.
 - Financial summary waived/outstanding totals are actionable links; avoid adding duplicate report buttons when the metric itself can carry the subject and level context.
+
+## Platform Super Admin UI
+
+- `/super-admin/login` and `/super-admin` use the independent `PlatformAuthProvider` and `platformToken` storage/cookie; never pass `PLATFORM_TENANT_CREATION_KEY` to the browser. Platform API requests use `/api/super-admin/*` with the platform JWT.
+- `proxy.ts` and `AuthGuard.tsx` separate platform pages from tenant staff pages. Keep the public `/parent` routes available for either session. Tenant pages must not render for platform accounts and platform pages must not render for tenant accounts.
+- Maintain Arabic RTL/mobile layouts. Tenant inspection is read-only and must never impersonate a teacher. Destructive tenant deletion requires typing the exact immutable slug before submitting.
 
