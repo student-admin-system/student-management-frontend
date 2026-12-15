@@ -23,6 +23,7 @@ export interface Subject {
   id: string;
   name: string;
   isActive: boolean;
+  /** Levels where this subject is offered (derived from LevelSubject). */
   levels?: Level[];
 }
 
@@ -59,17 +60,50 @@ export interface StudentExamResult {
   level: { id: string; name: string };
 }
 
-export interface Level {
+/**
+ * A subject as offered by a shared level (LevelSubject row).
+ * `isOffered` mirrors `LevelSubject.isActive`.
+ */
+export interface LevelOfferedSubject {
   id: string;
-  subjectId: string;
   name: string;
   isActive: boolean;
+  levelSubjectId: string;
+  isOffered: boolean;
+}
+
+export interface LevelSubject {
+  id: string;
+  levelId: string;
+  subjectId: string;
+  isActive: boolean;
   subject?: Subject;
+  level?: Level;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/**
+ * A level is a shared stage (for example "الصف الأول"). It is not owned by a
+ * single subject: `subjects` lists every subject offered at that level, while
+ * `subjectId` / `subject` are selection helpers pointing at the first (or the
+ * explicitly filtered) offering.
+ */
+export interface Level {
+  id: string;
+  name: string;
+  isActive: boolean;
+  subjectId?: string;
+  subject?: Subject;
+  subjects?: LevelOfferedSubject[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface MonthlyBillingState {
   id: string;
   studentId: string;
+  subjectId: string;
   month: string;
   isConfirmed: boolean;
   method?: BillingMethod;
@@ -77,23 +111,43 @@ export interface MonthlyBillingState {
   confirmedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  subject?: Subject;
 }
 
 export interface Fee {
   id: string;
   levelId: string;
+  subjectId: string;
   month: string; // YYYY-MM
-  subscriptionFee: number;
-  perLessonFee: number;
+  subscriptionFee: number | string;
+  perLessonFee: number | string;
   createdAt?: string;
+  level?: Level;
+  subject?: Subject;
+}
+
+/** Subject enrollment of a student within their single level. */
+export interface StudentSubjectEnrollment {
+  id: string;
+  studentId: string;
+  levelId: string;
+  subjectId: string;
+  subjectStudentNumber: number;
+  month: string;
+  endedMonth?: string | null;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  subject?: Subject;
   level?: Level;
 }
 
-export interface StudentCombinationHistory {
+/** Monthly record of the student's single level. */
+export interface StudentLevelHistory {
   id: string;
   studentId: string;
-  month: string;
   levelId: string;
+  month: string;
   level?: Level;
 }
 
@@ -108,41 +162,56 @@ export interface StudentStatusHistory {
 export interface Charge {
   id: string;
   studentId: string;
+  levelId?: string | null;
+  subjectId?: string | null;
   month: string; // YYYY-MM
+  billedMonth?: string;
   type: ChargeType;
-  amount: number;
+  amount: number | string;
   source: ChargeSource;
   status: ChargeStatus;
   attendanceId?: string | null;
+  voidedAt?: string | null;
+  waivedAt?: string | null;
   payment?: Payment | null;
   createdAt: string;
+  subjectName?: string | null;
+  levelName?: string | null;
+  subject?: { id: string; name: string } | null;
+  level?: { id: string; name: string } | null;
 }
 
 export interface Payment {
   id: string;
   studentId: string;
   chargeId: string;
-  amount: number;
+  amount: number | string;
   receivedOn: string;
-  userId: string;
+  userId?: string;
+  recordedById?: string;
   paymentGroupId: string;
   isVoided: boolean;
   createdAt: string;
   charge?: Charge;
   user?: { name: string };
+  recordedBy?: { id: string; name: string };
 }
 
 export interface PaymentGroup {
   id: string;
   studentId: string;
+  subjectId?: string | null;
   receivedOn: string;
-  totalAmount: number;
-  userId: string;
+  totalAmount: number | string;
+  userId?: string;
+  recordedById?: string;
   isVoided: boolean;
-  createdAt: string;
+  createdAt?: string;
+  entryTimestamp?: string;
   payments: Payment[];
   user?: { name: string };
   recordedBy?: { id?: string; name: string };
+  subject?: { id: string; name: string } | null;
 }
 
 export interface Attendance {
@@ -159,8 +228,10 @@ export interface Attendance {
   lesson?: {
     id: string;
     levelId: string;
+    subjectId: string;
     date: string;
     level?: Level;
+    subject?: Subject;
   };
   charge?: Charge | null;
   user?: { name: string };
@@ -175,6 +246,7 @@ export interface StudentAttendanceReportItem {
   monthlyLessonNumber?: number;
   levelId?: string;
   levelName?: string;
+  subjectId?: string;
   subjectName?: string;
   combination?: string;
   status: 'PRESENT' | 'ABSENT';
@@ -218,6 +290,26 @@ export interface StudentAttendanceReport {
   lessons?: StudentAttendanceReportItem[];
 }
 
+/** Compact subject row returned in student lists (per-subject number). */
+export interface StudentSubjectSummary {
+  subjectId: string;
+  subjectName: string;
+  subjectStudentNumber: number;
+  levelId?: string;
+  levelName?: string;
+}
+
+/** Active subject of the student's profile, as returned by `currentSubjects`. */
+export interface StudentCurrentSubject {
+  id: string;
+  name: string;
+  subjectId: string;
+  subjectStudentNumber: number;
+  enrollmentId: string;
+  levelId: string;
+  levelName: string;
+}
+
 export interface Student {
   id: string;
   studentNumber: number;
@@ -232,22 +324,36 @@ export interface Student {
   deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  levelId?: string | null;
   currentLevel?: Level | null;
   combination?: string | null;
   levelName?: string | null;
   subjectName?: string | null;
   subjectId?: string | null;
-  combinationHistories?: StudentCombinationHistory[];
+  subjects?: StudentSubjectSummary[];
+  subjectStudentNumbers?: StudentSubjectSummary[];
+  currentCombination?: string | null;
+  currentSubjects?: StudentCurrentSubject[];
+  enrollments?: StudentSubjectEnrollment[];
+  levelHistories?: StudentLevelHistory[];
   statusHistories?: StudentStatusHistory[];
   attendances?: Attendance[];
   charges?: Charge[];
   paymentGroups?: PaymentGroup[];
   billingStates?: MonthlyBillingState[];
   monthlyBillingState?: MonthlyBillingState | null;
+  monthlyBillingStates?: MonthlyBillingState[];
   hasWaivedSubscriptionCharge?: boolean;
-  outstandingBalance?: number;
-  totalCharged?: number;
-  totalPaid?: number;
+  outstandingBalance?: number | string;
+  totalCharged?: number | string;
+  totalPaid?: number | string;
+  totalWaived?: number | string;
+  totals?: {
+    charged: string;
+    paid: string;
+    waived: string;
+    outstanding: string;
+  };
 }
 
 export interface PaginatedResult<T> {
@@ -256,4 +362,65 @@ export interface PaginatedResult<T> {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+export type DailyAttendanceStatusFilter = 'ALL' | 'PRESENT' | 'ABSENT';
+export type DailyAttendancePaymentMethodFilter = 'ALL' | 'SUBSCRIPTION' | 'PER_LESSON';
+
+export interface DailyAttendanceReportRow {
+  id: string;
+  studentId: string;
+  studentNumber: number;
+  fullName: string;
+  deletedAt?: string | null;
+  status: 'PRESENT' | 'ABSENT';
+  paymentMethod: BillingMethod | null;
+  billingMethod?: BillingMethod | null;
+  attendanceId?: string | null;
+  entryTimestamp?: string | null;
+  recordedBy?: { id: string; name: string } | null;
+}
+
+export interface DailyAttendanceReport {
+  data: DailyAttendanceReportRow[];
+  rows: DailyAttendanceReportRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  limit: number;
+  totalPages: number;
+  pagination?: {
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+  };
+  lesson: {
+    id: string;
+    levelId: string;
+    subjectId: string;
+    date: string;
+    level?: Level;
+    subject?: Subject;
+  } | null;
+  lessonExists: boolean;
+  lessonNumber: number;
+  date: string;
+  levelId: string;
+  subjectId?: string;
+  subjectName?: string;
+  level?: Level;
+  filters: {
+    status: DailyAttendanceStatusFilter;
+    paymentMethod: DailyAttendancePaymentMethodFilter;
+  };
+  summary: {
+    totalStudents: number;
+    presentCount: number;
+    absentCount: number;
+    subscriptionCount: number;
+    perLessonCount: number;
+    unconfirmedCount: number;
+    filteredTotal: number;
+  };
 }

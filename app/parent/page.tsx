@@ -42,6 +42,14 @@ interface ParentInquiryStudent {
     }>;
   };
   billing: {
+    method?: 'SUBSCRIPTION' | 'PER_LESSON' | null;
+    isConfirmed?: boolean;
+    subjects?: Array<{
+      subjectId: string;
+      subjectName: string;
+      method: 'SUBSCRIPTION' | 'PER_LESSON' | null;
+      isConfirmed: boolean;
+    }>;
     dueAmount: string;
     dueMonths: Array<{ month: string; amount: string }>;
   };
@@ -172,7 +180,7 @@ export default function ParentInquiryPage() {
             {enrollments.length ? (
               <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
                 {enrollments.map((enrollment) => (
-                  <li key={enrollment.level.id} className="min-w-0 break-words rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+                  <li key={enrollment.subject.id} className="min-w-0 break-words rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
                     {enrollment.subject.name} — {enrollment.level.name}
                   </li>
                 ))}
@@ -222,6 +230,27 @@ export default function ParentInquiryPage() {
                     {formatEGP(billing.dueAmount)}
                   </p>
                 </div>
+                {Array.isArray(billing.subjects) && billing.subjects.length > 0 && (
+                  <ul className="space-y-2">
+                    {billing.subjects.map((subject) => (
+                      <li
+                        key={subject.subjectId}
+                        className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 p-3 text-sm"
+                      >
+                        <span className="min-w-0 break-words font-semibold text-gray-700">
+                          {subject.subjectName}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800">
+                          {subject.isConfirmed
+                            ? subject.method === 'SUBSCRIPTION'
+                              ? 'اشتراك شهري'
+                              : 'نظام بالحصة'
+                            : 'لم تُحدد طريقة المحاسبة'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {billing.dueMonths.length > 0 ? (
                   <ul className="space-y-2">
                     {billing.dueMonths.map((dueMonth) => (
@@ -249,7 +278,10 @@ export default function ParentInquiryPage() {
                 {exams.map((exam) => (
                   <li key={exam.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
                     <div className="min-w-0">
-                      <p className="break-words text-sm font-bold text-gray-800">{exam.title}</p>
+                      <p className="break-words text-sm font-bold text-gray-800">
+                        {exam.title}
+                        {exam.subject?.name ? ` · ${exam.subject.name}` : ''}
+                      </p>
                       <p className="mt-1 font-mono text-xs text-gray-500">{exam.date}</p>
                     </div>
                     {exam.status === 'ABSENT' ? (

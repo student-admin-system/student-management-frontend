@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 
 export default function AttendancePage() {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
   useProtected();
 
   const [date, setDate] = useState('');
@@ -88,32 +88,20 @@ export default function AttendancePage() {
     return () => clearTimeout(timer);
   }, [latestResult]);
 
-  // Load subjects and levels (no auto-selection: both must be chosen explicitly)
+  // Load subjects and shared levels (no auto-selection: both must be chosen explicitly).
+  // A level is shared between subjects, so a level appears under each subject it offers.
   useEffect(() => {
     async function init() {
       try {
         setIsLoadingStructure(true);
-        const data = await api.get<Subject[]>('/subjects');
-        const subjectList = data || [];
-        setSubjects(subjectList);
-        setLevels(
-          subjectList.flatMap((subject) =>
-            (subject.levels || []).map((level) => ({ ...level, subject }))
-          )
-        );
+        const [subjectList, levelList] = await Promise.all([
+          api.get<Subject[]>('/subjects'),
+          api.get<Level[]>('/subjects/levels'),
+        ]);
+        setSubjects((subjectList || []).filter((subject) => subject.isActive));
+        setLevels(levelList || []);
       } catch {
-        try {
-          const lvls = await api.get<Level[]>('/subjects/levels');
-          const levelList = lvls || [];
-          setLevels(levelList);
-          const uniqueSubjects = new Map<string, Subject>();
-          levelList.forEach((level) => {
-            if (level.subject) uniqueSubjects.set(level.subject.id, level.subject);
-          });
-          setSubjects(Array.from(uniqueSubjects.values()));
-        } catch {
-          setError('تعذر تحميل بيانات المواد والمستويات');
-        }
+        setError('تعذر تحميل بيانات المواد والمستويات');
       } finally {
         setIsLoadingStructure(false);
       }
@@ -122,7 +110,12 @@ export default function AttendancePage() {
   }, []);
 
   const availableLevels = useMemo(
-    () => levels.filter((level) => level.subjectId === subjectId),
+    () =>
+      levels.filter((level) =>
+        (level.subjects || []).some(
+          (subject) => subject.id === subjectId && subject.isOffered && subject.isActive
+        )
+      ),
     [levels, subjectId]
   );
 
@@ -159,7 +152,9 @@ export default function AttendancePage() {
     async function loadFee() {
       try {
         const month = date.slice(0, 7);
-        const fee = await api.get<any>(`/fees/effective?levelId=${levelId}&month=${month}`);
+        const fee = await api.get<any>(
+          `/fees/effective?levelId=${levelId}&subjectId=${subjectId}&month=${month}`
+        );
         setEffectiveFee(fee);
       } catch {
         setEffectiveFee(null);
@@ -173,7 +168,9 @@ export default function AttendancePage() {
     if (!subjectId || !levelId || !date) return;
     try {
       setIsLoadingRecorded(true);
-      const res = await api.get<any>(`/attendance/lesson?levelId=${levelId}&date=${date}`);
+      const res = await api.get<any>(
+        `/attendance/lesson?levelId=${levelId}&subjectId=${subjectId}&date=${date}`
+      );
       
       const isPast = cairoToday ? date < cairoToday : false;
       const exists = res ? (res.lessonExists ?? (res.lesson !== null)) : false;
@@ -223,7 +220,7 @@ export default function AttendancePage() {
         const res = await api.get<any>(
           `/students?q=${encodeURIComponent(
             searchQuery.trim()
-          )}&forAttendance=true&levelId=${levelId}&month=${month}&pageSize=10`
+          )}&forAttendance=true&levelId=${levelId}&subjectId=${subjectId}&month=${month}&pageSize=10`
         );
         const list = res.data || (Array.isArray(res) ? res : []);
         setSearchResults(list);
@@ -261,6 +258,7 @@ export default function AttendancePage() {
       const res = await api.post<any>('/attendance', {
         studentId,
         levelId,
+        subjectId,
         lessonDate: date,
         billingAction: billingAction || 'PAY_PER_LESSON',
       });
@@ -277,7 +275,7 @@ export default function AttendancePage() {
             isVoided: false,
             entryTimestamp: res.attendance.entryTimestamp,
             student: selectedStudent,
-            lesson: { id: res.attendance.lessonId, levelId, date },
+            lesson: { id: res.attendance.lessonId, levelId, subjectId, date },
             recordedBy: user ? { id: user.id, name: user.name } : undefined,
           },
         ]);
@@ -370,6 +368,8 @@ export default function AttendancePage() {
   };
 
   const selectedLevel = levels.find((l) => l.id === levelId);
+  const selectedSubjectName =
+    subjects.find((subject) => subject.id === subjectId)?.name || '';
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
@@ -472,7 +472,7 @@ export default function AttendancePage() {
           <div className="min-w-0">
             <div className="text-[11px] font-bold text-blue-600">الحصة الحالية</div>
             <div className="text-sm font-black text-gray-900 mt-0.5 break-words">
-              {selectedLevel ? `${selectedLevel.subject?.name || ''} - ${selectedLevel.name}` : 'لم يتم اختيار المستوى'}
+              {selectedLevel ? `${selectedSubjectName} - ${selectedLevel.name}` : 'لم يتم اختيار المستوى'}
             </div>
           </div>
           <div className="text-left shrink-0">
@@ -641,7 +641,7 @@ export default function AttendancePage() {
                         )}
                       </div>
                       <div className="text-xs text-gray-500 font-medium mt-1 flex flex-wrap items-center gap-3">
-                        {stu.outstandingBalance !== undefined && stu.outstandingBalance > 0 && (
+                        {stu.outstandingBalance !== undefined && Number(stu.outstandingBalance) > 0 && (
                           <span className="text-rose-600 font-bold">
                             متأخرات: {formatEGP(stu.outstandingBalance)}
                           </span>

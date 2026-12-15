@@ -1,35 +1,34 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { getArabicErrorMessage } from '@/lib/errors';
-import { Level, Subject } from '@/lib/types';
+import { Level } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
-import { ArrowRight, UserPlus, AlertTriangle, RotateCcw } from 'lucide-react';
+import { ArrowRight, UserPlus, AlertTriangle, RotateCcw, BookOpen, Layers, Check } from 'lucide-react';
+
+function getCairoToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+}
 
 export default function NewStudentPage() {
   useProtected();
   const router = useRouter();
 
   const [fullName, setFullName] = useState('');
-  const [enrollmentDate, setEnrollmentDate] = useState('');
-
-  useEffect(() => {
-    setEnrollmentDate(new Date().toISOString().split('T')[0]);
-  }, []);
-  const [subjectId, setSubjectId] = useState('');
+  const [enrollmentDate, setEnrollmentDate] = useState(getCairoToday());
   const [levelId, setLevelId] = useState('');
+  const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
   const [studentPhone, setStudentPhone] = useState('');
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
   const [school, setSchool] = useState('');
   const [notes, setNotes] = useState('');
 
-  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [levels, setLevels] = useState<Level[]>([]);
   const [isLoadingLevels, setIsLoadingLevels] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,56 +39,57 @@ export default function NewStudentPage() {
   const [duplicateWarning, setDuplicateWarning] = useState<string[] | null>(null);
 
   useEffect(() => {
-    async function loadSubjectsAndLevels() {
+    async function loadLevels() {
       try {
         setIsLoadingLevels(true);
-        const data = await api.get<Subject[]>('/subjects');
-        const subjectList = data || [];
-        setSubjects(subjectList);
-        setLevels(
-          subjectList.flatMap((subject) =>
-            (subject.levels || []).map((level) => ({ ...level, subject }))
-          )
-        );
+        // Levels are shared stages; each carries the subjects it offers.
+        const data = await api.get<Level[]>('/subjects/levels');
+        setLevels((data || []).filter((level) => level.isActive));
       } catch {
-        // Fallback: load the flat levels endpoint and derive subjects from it
-        try {
-          const data = await api.get<Level[]>('/subjects/levels');
-          const levelList = data || [];
-          setLevels(levelList);
-          const uniqueSubjects = new Map<string, Subject>();
-          levelList.forEach((level) => {
-            if (level.subject) uniqueSubjects.set(level.subject.id, level.subject);
-          });
-          setSubjects(Array.from(uniqueSubjects.values()));
-        } catch {
-          setError('تعذر تحميل قائمة المواد والمستويات الدراسية');
-        }
+        setError('تعذر تحميل قائمة المستويات الدراسية');
       } finally {
         setIsLoadingLevels(false);
       }
     }
-    loadSubjectsAndLevels();
+    loadLevels();
   }, []);
 
-  const availableLevels = levels.filter((level) => level.subjectId === subjectId);
+  const selectedLevel = useMemo(
+    () => levels.find((level) => level.id === levelId) || null,
+    [levels, levelId]
+  );
 
-  const handleSubjectChange = (value: string) => {
-    setSubjectId(value);
-    setLevelId('');
+  // Subjects offered by the selected shared level.
+  const availableSubjects = useMemo(() => {
+    if (!selectedLevel?.subjects) return [];
+    return selectedLevel.subjects.filter((subject) => subject.isActive && subject.isOffered);
+  }, [selectedLevel]);
+
+  const handleLevelChange = (value: string) => {
+    setLevelId(value);
+    setSelectedSubjectIds([]);
+    setError(null);
+  };
+
+  const toggleSubject = (subjectId: string) => {
+    setSelectedSubjectIds((current) =>
+      current.includes(subjectId)
+        ? current.filter((id) => id !== subjectId)
+        : [...current, subjectId]
+    );
     setError(null);
   };
 
   const resetForm = () => {
     setFullName('');
-    setSubjectId('');
     setLevelId('');
+    setSelectedSubjectIds([]);
     setStudentPhone('');
     setGuardianName('');
     setGuardianPhone('');
     setSchool('');
     setNotes('');
-    setEnrollmentDate(new Date().toISOString().split('T')[0]);
+    setEnrollmentDate(getCairoToday());
     setError(null);
     setDuplicateWarning(null);
     setShowNoPhoneWarning(false);
@@ -105,6 +105,7 @@ export default function NewStudentPage() {
         fullName: fullName.trim(),
         enrollmentDate,
         levelId,
+        subjectIds: selectedSubjectIds,
         studentPhone: studentPhone.trim() || undefined,
         guardianName: guardianName.trim() || undefined,
         guardianPhone: guardianPhone.trim() || undefined,
@@ -135,12 +136,12 @@ export default function NewStudentPage() {
       setError('يرجى إدخال اسم الطالب كاملاً');
       return;
     }
-    if (!subjectId) {
-      setError('يرجى اختيار المادة الدراسية');
-      return;
-    }
     if (!levelId) {
       setError('يرجى اختيار المستوى الدراسي');
+      return;
+    }
+    if (selectedSubjectIds.length === 0) {
+      setError('يرجى اختيار مادة دراسية واحدة على الأقل من مواد هذا المستوى');
       return;
     }
     if (!enrollmentDate) {
@@ -171,19 +172,13 @@ export default function NewStudentPage() {
           <div>
             <h1 className="text-2xl font-extrabold text-gray-900">تسجيل طالب جديد</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              إضافة طالب جديد وتوليد رقم قيد وتأكيد محاسبة الحصص تلقائياً
+              اختر المستوى الدراسي ثم المواد التي يدرسها الطالب داخل نفس المستوى
             </p>
           </div>
         </div>
       </div>
 
-      {error && (
-        <Alert
-          type="error"
-          message={error}
-          onClose={() => setError(null)}
-        />
-      )}
+      {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* Duplicate warning (FR-STU-05) */}
       {duplicateWarning && (
@@ -255,67 +250,99 @@ export default function NewStudentPage() {
             />
           </div>
 
-          {/* Subject */}
-          <div className="min-w-0">
+          {/* Level (shared stage) */}
+          <div className="min-w-0 md:col-span-2">
             <label className="block text-sm font-bold text-gray-800 mb-1.5">
-              المادة الدراسية <span className="text-red-500">*</span>
-            </label>
-            {isLoadingLevels ? (
-              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
-                جاري تحميل المواد...
-              </div>
-            ) : subjects.length === 0 ? (
-              <div className="text-xs text-red-600 p-2">
-                لا توجد مواد مسجلة! يرجى إضافة مادة ومستوى أولاً من صفحة المواد.
-              </div>
-            ) : (
-              <select
-                required
-                value={subjectId}
-                onChange={(e) => handleSubjectChange(e.target.value)}
-                className="w-full max-w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
-              >
-                <option value="">اختر المادة الدراسية</option>
-                {subjects.map((subject) => (
-                  <option key={subject.id} value={subject.id}>
-                    {subject.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {/* Level */}
-          <div className="min-w-0">
-            <label className="block text-sm font-bold text-gray-800 mb-1.5">
-              المستوى الدراسي <span className="text-red-500">*</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-blue-600" />
+                <span>المستوى الدراسي</span>
+              </span>{' '}
+              <span className="text-red-500">*</span>
             </label>
             {isLoadingLevels ? (
               <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
                 جاري تحميل المستويات...
               </div>
-            ) : !subjectId ? (
-              <div className="px-4 py-3 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-xs text-gray-500">
-                اختر المادة الدراسية أولاً لعرض المستويات المتاحة.
-              </div>
-            ) : availableLevels.length === 0 ? (
+            ) : levels.length === 0 ? (
               <div className="text-xs text-red-600 p-2">
-                لا توجد مستويات مسجلة لهذه المادة. يرجى إضافة مستوى أولاً من صفحة المواد.
+                لا توجد مستويات مسجلة! يرجى إضافة مستوى ومواده أولاً من صفحة المواد.
               </div>
             ) : (
               <select
                 required
                 value={levelId}
-                onChange={(e) => setLevelId(e.target.value)}
+                onChange={(e) => handleLevelChange(e.target.value)}
                 className="w-full max-w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
               >
                 <option value="">اختر المستوى الدراسي</option>
-                {availableLevels.map((level) => (
+                {levels.map((level) => (
                   <option key={level.id} value={level.id}>
                     {level.name}
                   </option>
                 ))}
               </select>
+            )}
+            <p className="text-xs text-gray-500 mt-1">
+              الطالب ينتمي لمستوى واحد فقط، ويمكنه دراسة عدة مواد داخل نفس المستوى.
+            </p>
+          </div>
+
+          {/* Subjects offered by the selected level (multi-select) */}
+          <div className="min-w-0 md:col-span-2">
+            <label className="block text-sm font-bold text-gray-800 mb-1.5">
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-blue-600" />
+                <span>المواد الدراسية</span>
+              </span>{' '}
+              <span className="text-red-500">*</span>
+              {selectedSubjectIds.length > 0 && (
+                <span className="mr-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                  {selectedSubjectIds.length} مادة مختارة
+                </span>
+              )}
+            </label>
+            {isLoadingLevels ? (
+              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
+                جاري تحميل المواد...
+              </div>
+            ) : !levelId ? (
+              <div className="px-4 py-3 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-xs text-gray-500">
+                اختر المستوى الدراسي أولاً لعرض المواد المتاحة فيه.
+              </div>
+            ) : availableSubjects.length === 0 ? (
+              <div className="text-xs text-red-600 p-2">
+                لا توجد مواد مرتبطة بهذا المستوى. يرجى إضافة المواد للمستوى من صفحة المواد.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {availableSubjects.map((subject) => {
+                  const isSelected = selectedSubjectIds.includes(subject.id);
+                  return (
+                    <button
+                      key={subject.id}
+                      type="button"
+                      onClick={() => toggleSubject(subject.id)}
+                      aria-pressed={isSelected}
+                      className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-right text-sm font-bold transition-all ${
+                        isSelected
+                          ? 'border-blue-600 bg-blue-50 text-blue-800'
+                          : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-white'
+                      }`}
+                    >
+                      <span className="min-w-0 break-words">{subject.name}</span>
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                          isSelected
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-gray-300 bg-white text-transparent'
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 
@@ -332,7 +359,7 @@ export default function NewStudentPage() {
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             />
             <p className="text-xs text-gray-500 mt-1">
-              يتم تثبيت محاسبة الحصص تلقائياً لشهر الالتحاق
+              يتم تثبيت محاسبة الحصص تلقائياً لشهر الالتحاق لكل مادة
             </p>
           </div>
 

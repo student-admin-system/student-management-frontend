@@ -67,7 +67,10 @@ export default function ExamsPage() {
 
   const formSubject = subjects.find((subject) => subject.id === formSubjectId);
   const availableLevels = useMemo(
-    () => (formSubject?.levels ?? []).filter((level) => level.isActive),
+    () =>
+      (formSubject?.levels ?? []).filter(
+        (level) => level.isActive && (level as { isOffered?: boolean }).isOffered !== false
+      ),
     [formSubject]
   );
   const selectedExam = exams.find((exam) => exam.id === selectedExamId) ?? null;

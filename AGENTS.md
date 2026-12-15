@@ -7,3 +7,51 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# student-management-frontend — Agent Guide
+
+Next.js 16 (App Router) + React 19 + Tailwind CSS 4 Arabic RTL frontend and PWA for **طلّابي (Tollabi)**.
+
+## Architecture & Conventions
+
+- **Next.js 16 Config (`next.config.ts`, `proxy.ts`):** Uses `cacheComponents`, `partialPrefetching`, and `@tailwindcss/turbopack`. `proxy.ts` replaces `middleware.ts` (do not add `middleware.ts`) and checks the `token` cookie for all pages except `/parent`, `/login`, and static assets.
+- **Client-Side Data & Auth:** Pages are `'use client'` components wrapped by `AuthProvider` (`lib/auth-context.tsx`) and `AuthGuard` (`components/AuthGuard.tsx`), with `useProtected(requireAdmin?)` (`lib/use-protected.ts`). `lib/api.ts` prefixes `/api` onto `NEXT_PUBLIC_API_URL` (`http://localhost:4000`), sends the JWT Bearer token from `localStorage`, and throws `ApiError`.
+- **Arabic RTL, Western Digits & Zero Horizontal Scroll:** `app/layout.tsx` sets `lang="ar" dir="rtl"` with the `Cairo` Google font. `app/globals.css` enforces `font-variant-numeric: tabular-nums`, and `lib/format.ts` (`formatEGP`, `formatNumber`) formats numbers with `en-US` Western digits and `ج.م`. Pages use mobile-first layouts (`overflow-x-hidden`, `min-w-0`, `max-w-full`). Error codes/messages are mapped to Arabic in `lib/errors.ts`.
+
+## App Router Pages (`app/`) & Key Workflows
+
+- `/` (`app/page.tsx`) — Role-aware dashboard KPIs (active students, today's attendance, today's collections, total outstanding balance for Admin) and quick-action links.
+- `/login` (`app/login/page.tsx`) — Public staff login form.
+- `/parent` (`app/parent/page.tsx`) — **Public** parent inquiry portal (no login required; omitted from `Navbar` and `AuthGuard`/`proxy.ts` auth checks). Queries `POST /api/parent-inquiry` by phone number and Cairo month (`YYYY-MM`) and displays enrollments, attendance counts/records, due months/amounts, and exam results.
+- `/students`, `/students/new`, `/students/[id]` — Student directory with search, subject/level/status/debt filters, pagination, and CSV export (`lib/csv.ts`); new student registration with missing-phone/duplicate warnings; full student profile with info editing, status toggle, soft delete, attendance & exam tabs, billing method switching (`PATCH /billing/method`), reopening confirmed months (`POST /billing/reopen`, Admin), charge waivers (`POST /charges/:id/waive`), and payment group voiding (`POST /payments/groups/:id/void`, Admin).
+- `/attendance` (`app/attendance/page.tsx`) — Daily lesson attendance by Cairo date, subject, and level; displays effective fees and lesson number, records attendance with inline billing actions (`PAY_PER_LESSON`, `ATTEND_UNPAID`, `PAY_SUBSCRIPTION`, `DEFER_SUBSCRIPTION`), and supports voiding attendance (`POST /attendance/:id/void`).
+- `/payments` (`app/payments/page.tsx`) — Two tabs: settling unpaid charges (`POST /payments`) and recording standalone monthly subscription payments (`POST /payments/subscription`), plus payment history and Admin payment group voiding.
+- `/exams` (`app/exams/page.tsx`) — Filter exams by subject and `YYYY-MM` month, create exams (`POST /exams`), enter roster scores (`PUT /exams/:examId/results`, where empty scores persist as `null` / absent), and delete exams.
+- `/subjects` (`app/subjects/page.tsx`) — Admin-only CRUD/activation for subjects and levels.
+- `/fees` (`app/fees/page.tsx`) — Admin-only monthly fee configuration (`subscriptionFee`, `perLessonFee`) per level.
+- `/reports/*`
+  - `/reports/attendance` — Daily lesson attendance report (by level and Cairo date, present list + informational absent list + CSV export) and cumulative student attendance view.
+  - `/reports/collections` — Daily collections report by date with CSV export.
+  - `/reports/debtors` — Paginated debtors report filtered by subject/level, with CSV export and charge waive actions.
+  - `/reports/financial` — Admin-only monthly financial summary (charged, collected, waived, outstanding per subject/level) with CSV export.
+  - `/reports/statement` — Printable student financial statement with charge waive support.
+- `/settings` (`app/settings/page.tsx`) — Admin-only teacher/business name setting (`PATCH /settings`), assistant user creation/activation/name editing/password reset (`/users`), and own password change (`POST /auth/change-password`).
+
+## PWA & Branding Assets
+
+- `app/layout.tsx` — Configures metadata (`title` / `applicationName`: `طلّابي`, `manifest: '/manifest.webmanifest'`, `appleWebApp`, `favicon.ico`, `/apple-touch-icon.png`) and `viewport` (`themeColor: '#1d4ed8'`).
+- `app/manifest.ts` — Generates `/manifest.webmanifest` (`name`/`short_name`: `طلّابي`, `display: 'standalone'`, `lang: 'ar'`, `dir: 'rtl'`, `theme_color: '#1d4ed8'`, `background_color: '#f8fafc'`, referencing `/icon-192.png`, `/icon-512.png`, `/apple-touch-icon.png`).
+- `public/` — Contains `Tollabi.png` (rendered in `components/Navbar.tsx`), `Tollabi_logo.jpg`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png`; `app/favicon.ico` provides the browser icon.
+
+## Verification Commands
+
+Run from `student-management-frontend/`:
+
+```bash
+npm run dev                  # Start Next.js dev server on http://localhost:3000
+npx tsc --noEmit             # TypeScript check
+npm run build                # Production build + typecheck (next build)
+npm run lint                 # ESLint (eslint.config.mjs)
+npx playwright test          # E2E tests in e2e/critical-flows.spec.ts (requires backend & frontend running)
+```
+

@@ -275,6 +275,7 @@ function StatementReportContent() {
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
                   <th className="py-2.5 px-2 sm:px-3">الشهر</th>
+                  <th className="py-2.5 px-2 sm:px-3">المادة</th>
                   <th className="py-2.5 px-2 sm:px-3 hidden sm:table-cell print:table-cell">نوع الرسم</th>
                   <th className="py-2.5 px-2 sm:px-3">المبلغ</th>
                   <th className="py-2.5 px-2 sm:px-3 hidden md:table-cell print:table-cell">المصدر</th>
@@ -285,7 +286,7 @@ function StatementReportContent() {
               <tbody className="divide-y divide-gray-200">
                 {activeCharges.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-4 text-center text-gray-400">
+                    <td colSpan={7} className="py-4 text-center text-gray-400">
                       لا توجد رسوم نشطة
                     </td>
                   </tr>
@@ -293,6 +294,9 @@ function StatementReportContent() {
                   activeCharges.map((c) => (
                     <tr key={c.id}>
                       <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">{c.month}</td>
+                      <td className="py-2 px-2 sm:px-3 font-bold text-gray-700">
+                        {c.subjectName || c.subject?.name || '-'}
+                      </td>
                       <td className="py-2 px-2 sm:px-3 print:hidden hidden sm:table-cell">
                         {c.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
                       </td>
@@ -331,7 +335,8 @@ function StatementReportContent() {
                   {voidedCharges.map((charge) => (
                     <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
                       <span className="font-semibold text-gray-600">
-                        {charge.month} · {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
+                        {charge.month} · {charge.subjectName || charge.subject?.name || '-'} ·{' '}
+                        {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
                       </span>
                       <span className="font-mono font-bold text-gray-500">{formatEGP(charge.amount)}</span>
                       <span className="rounded-full bg-gray-200 px-2 py-1 font-bold text-gray-600">ملغي</span>
@@ -353,6 +358,7 @@ function StatementReportContent() {
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
                   <th className="py-2.5 px-2 sm:px-3">تاريخ الاستلام</th>
+                  <th className="py-2.5 px-2 sm:px-3">المادة</th>
                   <th className="py-2.5 px-2 sm:px-3">المبلغ الإجمالي</th>
                   <th className="py-2.5 px-2 sm:px-3 hidden sm:table-cell">المستلم</th>
                   <th className="py-2.5 px-2 sm:px-3">الحالة</th>
@@ -361,7 +367,7 @@ function StatementReportContent() {
               <tbody className="divide-y divide-gray-200">
                 {!student.paymentGroups || student.paymentGroups.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-4 text-center text-gray-400">
+                    <td colSpan={5} className="py-4 text-center text-gray-400">
                       لا توجد مدفوعات مسجلة
                     </td>
                   </tr>
@@ -369,6 +375,7 @@ function StatementReportContent() {
                   student.paymentGroups.map((p) => (
                     <tr key={p.id}>
                       <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">{p.receivedOn}</td>
+                      <td className="py-2 px-2 sm:px-3 font-bold text-gray-700">{p.subject?.name || '-'}</td>
                       <td className="py-2 px-2 sm:px-3 font-bold text-emerald-700 font-mono whitespace-nowrap">
                         {formatEGP(p.totalAmount)}
                       </td>

@@ -1,33 +1,28 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
-import { Student, Charge, PaymentGroup } from '@/lib/types';
+import { Student, Charge } from '@/lib/types';
 import { getArabicErrorMessage } from '@/lib/errors';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import {
-  CreditCard,
   Search,
-  CheckCircle,
   AlertCircle,
   Calendar,
-  DollarSign,
-  User,
   History,
   Receipt,
-  Trash2,
   Check,
   Sparkles,
   Layers,
 } from 'lucide-react';
 
 function PaymentsContent() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   useProtected();
   const searchParams = useSearchParams();
   const initialStudentId = searchParams.get('studentId');
@@ -42,6 +37,9 @@ function PaymentsContent() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [unpaidCharges, setUnpaidCharges] = useState<Charge[]>([]);
   const [selectedChargeIds, setSelectedChargeIds] = useState<Set<string>>(new Set());
+  // A receipt may only bundle charges of a single subject.
+  const [settlementSubjectId, setSettlementSubjectId] = useState('');
+  const [subscriptionSubjectId, setSubscriptionSubjectId] = useState('');
 
   // Payment form states
   const [receivedOn, setReceivedOn] = useState('');
@@ -62,6 +60,15 @@ function PaymentsContent() {
   // Void payment group state
   const [voidPaymentGroupId, setVoidPaymentGroupId] = useState<string | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
+
+  // Waive unpaid charge(s) state
+  const [waiveTarget, setWaiveTarget] = useState<{
+    chargeIds: string[];
+    subjectName: string;
+    totalAmount: number;
+    scope: 'single' | 'subject';
+  } | null>(null);
+  const [isWaiving, setIsWaiving] = useState(false);
 
   // Search students
   useEffect(() => {
@@ -95,12 +102,23 @@ function PaymentsContent() {
       const studentData = await api.get<Student>(`/students/${studentId}`);
       setSelectedStudent(studentData);
 
-      // Filter unpaid charges
+      // Filter unpaid charges (each receipt is scoped to one subject)
       const unpaid = (studentData.charges || []).filter((c) => c.status === 'UNPAID');
       setUnpaidCharges(unpaid);
 
-      // Pre-select all unpaid charges
-      setSelectedChargeIds(new Set(unpaid.map((c) => c.id)));
+      const firstSubjectId = unpaid.find((c) => c.subjectId)?.subjectId || '';
+      setSettlementSubjectId(firstSubjectId);
+      const currentSubjects = studentData.currentSubjects || [];
+      setSubscriptionSubjectId(
+        currentSubjects.some((subject) => subject.subjectId === firstSubjectId)
+          ? firstSubjectId
+          : currentSubjects[0]?.subjectId || ''
+      );
+
+      // Pre-select all unpaid charges of the first subject
+      setSelectedChargeIds(
+        new Set(unpaid.filter((c) => c.subjectId === firstSubjectId).map((c) => c.id))
+      );
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل بيانات الطالب والرسوم');
     } finally {
@@ -108,16 +126,19 @@ function PaymentsContent() {
     }
   }, []);
 
-  // Fetch effective fee for subscription tab
+  // Fetch effective fee for the selected subscription subject
   useEffect(() => {
-    if (!selectedStudent || activeTab !== 'subscription' || !subMonth) return;
-    const levelId = selectedStudent.currentLevel?.id;
+    if (!selectedStudent || activeTab !== 'subscription' || !subMonth || !subscriptionSubjectId)
+      return;
+    const levelId = selectedStudent.currentLevel?.id || selectedStudent.levelId;
     if (!levelId) return;
 
-    api.get<any>(`/fees/effective?levelId=${levelId}&month=${subMonth}`)
+    api.get<any>(
+      `/fees/effective?levelId=${levelId}&subjectId=${subscriptionSubjectId}&month=${subMonth}`
+    )
       .then((fee) => setSubFee(fee))
       .catch(() => setSubFee(null));
-  }, [selectedStudent, activeTab, subMonth]);
+  }, [selectedStudent, activeTab, subMonth, subscriptionSubjectId]);
 
   // Check URL param on mount
   useEffect(() => {
@@ -142,14 +163,61 @@ function PaymentsContent() {
     setSelectedChargeIds(next);
   };
 
+  // Subjects that currently have unpaid charges (a receipt cannot mix subjects).
+  const settlementSubjects = useMemo(() => {
+    const map = new Map<string, string>();
+    unpaidCharges.forEach((charge) => {
+      if (charge.subjectId) {
+        map.set(
+          charge.subjectId,
+          charge.subjectName || charge.subject?.name || 'مادة'
+        );
+      }
+    });
+    return Array.from(map, ([id, name]) => ({ id, name }));
+  }, [unpaidCharges]);
+
+  const visibleUnpaidCharges = useMemo(
+    () =>
+      settlementSubjectId
+        ? unpaidCharges.filter((charge) => charge.subjectId === settlementSubjectId)
+        : unpaidCharges,
+    [unpaidCharges, settlementSubjectId]
+  );
+
+  const visibleUnpaidTotal = useMemo(
+    () =>
+      visibleUnpaidCharges.reduce((sum, charge) => sum + Number(charge.amount || 0), 0),
+    [visibleUnpaidCharges]
+  );
+
+  const selectedSettlementSubjectName =
+    settlementSubjects.find((subject) => subject.id === settlementSubjectId)?.name ||
+    visibleUnpaidCharges[0]?.subjectName ||
+    visibleUnpaidCharges[0]?.subject?.name ||
+    'المادة';
+
+  const subscriptionSubjects = selectedStudent?.currentSubjects || [];
+
+  const handleSettlementSubjectChange = (subjectId: string) => {
+    setSettlementSubjectId(subjectId);
+    setSelectedChargeIds(
+      new Set(
+        unpaidCharges
+          .filter((charge) => charge.subjectId === subjectId)
+          .map((charge) => charge.id)
+      )
+    );
+  };
+
   // Calculate selected total
-  const selectedTotal = unpaidCharges
+  const selectedTotal = visibleUnpaidCharges
     .filter((c) => selectedChargeIds.has(c.id))
     .reduce((sum, c) => sum + Number(c.amount || 0), 0);
 
   // Check if month is locked to PER_LESSON or has active per-lesson charges
   const currentMonthBillingState = selectedStudent?.billingStates?.find(
-    (b) => b.month === subMonth
+    (b) => b.month === subMonth && b.subjectId === subscriptionSubjectId
   );
   const isLockedPerLesson =
     !!currentMonthBillingState?.isConfirmed &&
@@ -158,6 +226,7 @@ function PaymentsContent() {
   const hasPerLessonCharges =
     !!selectedStudent?.charges?.some(
       (c) =>
+        c.subjectId === subscriptionSubjectId &&
         (c.month === subMonth || (c as any).billedMonth === subMonth) &&
         c.type === 'PER_LESSON' &&
         c.status !== 'VOIDED'
@@ -165,6 +234,7 @@ function PaymentsContent() {
   const isPerLessonBlocked = isLockedPerLesson || hasPerLessonCharges;
   const isSubscriptionWaived = !!selectedStudent?.charges?.some(
     (c) =>
+      c.subjectId === subscriptionSubjectId &&
       c.month === subMonth &&
       c.type === 'SUBSCRIPTION' &&
       c.status === 'WAIVED'
@@ -180,6 +250,14 @@ function PaymentsContent() {
     }
     if (selectedChargeIds.size === 0) {
       setError('يرجى تحديد بند رسوم واحد على الأقل للسداد');
+      return;
+    }
+    const selectedCharges = unpaidCharges.filter((c) => selectedChargeIds.has(c.id));
+    const selectedSubjectIds = new Set(
+      selectedCharges.map((c) => c.subjectId).filter((id): id is string => !!id)
+    );
+    if (selectedSubjectIds.size > 1) {
+      setError('لا يمكن دمج رسوم مواد مختلفة في دفعة واحدة؛ يرجى اختيار رسوم مادة واحدة فقط');
       return;
     }
 
@@ -219,6 +297,10 @@ function PaymentsContent() {
       setError('يرجى تحديد الشهر المراد سداد اشتراكه');
       return;
     }
+    if (!subscriptionSubjectId) {
+      setError('يرجى اختيار المادة الدراسية المراد سداد اشتراكها');
+      return;
+    }
 
     if (isSubscriptionWaived) {
       setError('تم إعفاء اشتراك هذا الشهر، ولا يمكن تسجيل سداد له أو إلغاء الإعفاء');
@@ -239,12 +321,17 @@ function PaymentsContent() {
 
       const res = await api.post<any>('/payments/subscription', {
         studentId: selectedStudent.id,
+        subjectId: subscriptionSubjectId,
         month: subMonth,
         receivedOn,
       });
 
       const amount = res.charge?.amount || subFee?.subscriptionFee || '';
-      setSuccess(`تم سداد وتفعيل الاشتراك الشهري لشهر (${subMonth}) بنجاح بقيمة ${formatEGP(amount)}`);
+      setSuccess(
+        `تم سداد وتفعيل الاشتراك الشهري لمادة (${
+          subscriptionSubjects.find((s) => s.subjectId === subscriptionSubjectId)?.name || ''
+        }) لشهر (${subMonth}) بنجاح بقيمة ${formatEGP(amount)}`
+      );
       setSelectedStudent(null);
       setUnpaidCharges([]);
       setSelectedChargeIds(new Set());
@@ -255,6 +342,50 @@ function PaymentsContent() {
       setError(getArabicErrorMessage(err, 'تعذر تسجيل سداد الاشتراك الشهري'));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // Waive one unpaid charge or all unpaid charges of the selected subject (BR-22)
+  const handleWaiveCharges = async () => {
+    if (!waiveTarget || !selectedStudent) return;
+    const target = waiveTarget;
+    if (selectedStudent.deletedAt) {
+      setError('لا يمكن إعفاء رسوم لطالب محذوف من السجل النشط');
+      return;
+    }
+    try {
+      setIsWaiving(true);
+      setError(null);
+      setSuccess(null);
+      let firstError: unknown = null;
+      let allSucceeded = true;
+      for (const chargeId of target.chargeIds) {
+        try {
+          await api.post(`/charges/${chargeId}/waive`);
+        } catch (err) {
+          allSucceeded = false;
+          if (!firstError) firstError = err;
+        }
+      }
+      await loadStudentData(selectedStudent.id);
+      setWaiveTarget(null);
+      if (allSucceeded) {
+        setSuccess(
+          target.scope === 'subject'
+            ? `تم إعفاء جميع الرسوم غير المسددة لمادة (${target.subjectName}) بإجمالي ${formatEGP(
+                target.totalAmount
+              )} بنجاح`
+            : `تم إعفاء الرسم المحدد لمادة (${target.subjectName}) بقيمة ${formatEGP(
+                target.totalAmount
+              )} بنجاح`
+        );
+      } else {
+        setError(
+          getArabicErrorMessage(firstError, 'تعذر إعفاء بعض الرسوم المحددة؛ يرجى المحاولة مرة أخرى')
+        );
+      }
+    } finally {
+      setIsWaiving(false);
     }
   };
 
@@ -438,12 +569,60 @@ function PaymentsContent() {
                 </div>
               </div>
 
+              {settlementSubjects.length > 1 && (
+                <div className="flex flex-col gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 sm:flex-row sm:items-center">
+                  <label className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-blue-900">
+                    <Layers className="h-4 w-4" />
+                    <span>سداد رسوم مادة:</span>
+                  </label>
+                  <select
+                    value={settlementSubjectId}
+                    onChange={(e) => handleSettlementSubjectChange(e.target.value)}
+                    className="min-h-10 w-full min-w-0 rounded-xl border border-blue-200 bg-white px-3 text-xs font-bold sm:max-w-xs"
+                  >
+                    {settlementSubjects.map((subject) => (
+                      <option key={subject.id} value={subject.id}>
+                        {subject.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-[11px] font-semibold text-blue-700">
+                    كل دفعة تُسجّل لمادة واحدة فقط
+                  </span>
+                </div>
+              )}
+
               {unpaidCharges.length === 0 ? (
                 <div className="py-8 text-center text-sm text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-200">
                   لا توجد أي رسوم مستحقة غير مسددة على هذا الطالب حالياً
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {visibleUnpaidCharges.length > 0 && (
+                    <div className="flex flex-col gap-3 rounded-xl border border-purple-100 bg-purple-50/60 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="min-w-0 text-xs font-semibold leading-relaxed text-purple-900">
+                        يمكنك إعفاء رسم واحد أو إعفاء جميع الرسوم غير المسددة لمادة (
+                        {selectedSettlementSubjectName}). الإعفاء نهائي ولا يمكن التراجع عنه،
+                        ويُستبعد الرسم من الرصيد المستحق.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={isWaiving || !!selectedStudent.deletedAt}
+                        onClick={() =>
+                          setWaiveTarget({
+                            chargeIds: visibleUnpaidCharges.map((charge) => charge.id),
+                            subjectName: selectedSettlementSubjectName,
+                            totalAmount: visibleUnpaidTotal,
+                            scope: 'subject',
+                          })
+                        }
+                        className="min-h-10 shrink-0 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-purple-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        إعفاء كل رسوم المادة ({visibleUnpaidCharges.length})
+                      </button>
+                    </div>
+                  )}
+
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-right text-sm">
                       <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
@@ -452,12 +631,14 @@ function PaymentsContent() {
                             <input
                               type="checkbox"
                               checked={
-                                unpaidCharges.length > 0 &&
-                                selectedChargeIds.size === unpaidCharges.length
+                                visibleUnpaidCharges.length > 0 &&
+                                selectedChargeIds.size === visibleUnpaidCharges.length
                               }
                               onChange={(e) => {
                                 if (e.target.checked) {
-                                  setSelectedChargeIds(new Set(unpaidCharges.map((c) => c.id)));
+                                  setSelectedChargeIds(
+                                    new Set(visibleUnpaidCharges.map((c) => c.id))
+                                  );
                                 } else {
                                   setSelectedChargeIds(new Set());
                                 }
@@ -466,13 +647,15 @@ function PaymentsContent() {
                             />
                           </th>
                           <th className="py-3 px-4">الشهر</th>
+                          <th className="py-3 px-4">المادة</th>
                           <th className="py-3 px-4">نوع الرسم</th>
                           <th className="py-3 px-4">المبلغ</th>
                           <th className="py-3 px-4">تاريخ الاستحقاق</th>
+                          <th className="py-3 px-4 text-center">إجراءات</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
-                        {unpaidCharges.map((charge) => {
+                        {visibleUnpaidCharges.map((charge) => {
                           const isChecked = selectedChargeIds.has(charge.id);
                           return (
                             <tr
@@ -493,6 +676,9 @@ function PaymentsContent() {
                               <td className="py-3 px-4 font-mono font-bold text-gray-700">
                                 {charge.month}
                               </td>
+                              <td className="py-3 px-4 text-xs font-bold text-gray-800">
+                                {charge.subjectName || charge.subject?.name || '-'}
+                              </td>
                               <td className="py-3 px-4 font-medium">
                                 <span className="px-2 py-0.5 rounded-lg bg-gray-100 text-xs font-semibold">
                                   {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
@@ -503,6 +689,27 @@ function PaymentsContent() {
                               </td>
                               <td className="py-3 px-4 text-xs text-gray-500">
                                 {charge.createdAt?.split('T')[0] || '-'}
+                              </td>
+                              <td className="py-3 px-4 text-center">
+                                <button
+                                  type="button"
+                                  disabled={isWaiving || !!selectedStudent.deletedAt}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setWaiveTarget({
+                                      chargeIds: [charge.id],
+                                      subjectName:
+                                        charge.subjectName ||
+                                        charge.subject?.name ||
+                                        selectedSettlementSubjectName,
+                                      totalAmount: Number(charge.amount || 0),
+                                      scope: 'single',
+                                    });
+                                  }}
+                                  className="inline-flex min-h-9 items-center justify-center rounded-lg bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-700 transition-colors hover:bg-purple-100 disabled:opacity-40 cursor-pointer"
+                                >
+                                  إعفاء
+                                </button>
                               </td>
                             </tr>
                           );
@@ -517,17 +724,19 @@ function PaymentsContent() {
                         type="button"
                         onClick={() =>
                           setSelectedChargeIds(
-                            selectedChargeIds.size === unpaidCharges.length
+                            selectedChargeIds.size === visibleUnpaidCharges.length
                               ? new Set()
-                              : new Set(unpaidCharges.map((charge) => charge.id))
+                              : new Set(visibleUnpaidCharges.map((charge) => charge.id))
                           )
                         }
                         className="text-xs font-bold text-blue-700 px-3 py-2 rounded-lg bg-blue-50"
                       >
-                        {selectedChargeIds.size === unpaidCharges.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
+                        {selectedChargeIds.size === visibleUnpaidCharges.length
+                          ? 'إلغاء تحديد الكل'
+                          : 'تحديد الكل'}
                       </button>
                     </div>
-                    {unpaidCharges.map((charge) => (
+                    {visibleUnpaidCharges.map((charge) => (
                       <label
                         key={charge.id}
                         className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${
@@ -551,8 +760,29 @@ function PaymentsContent() {
                           </div>
                           <div className="flex flex-wrap justify-between gap-2 text-xs text-gray-500">
                             <span>{charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}</span>
+                            <span>{charge.subjectName || charge.subject?.name || '-'}</span>
                             <span>الاستحقاق: {charge.createdAt?.split('T')[0] || '-'}</span>
                           </div>
+                          <button
+                            type="button"
+                            disabled={isWaiving || !!selectedStudent.deletedAt}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setWaiveTarget({
+                                chargeIds: [charge.id],
+                                subjectName:
+                                  charge.subjectName ||
+                                  charge.subject?.name ||
+                                  selectedSettlementSubjectName,
+                                totalAmount: Number(charge.amount || 0),
+                                scope: 'single',
+                              });
+                            }}
+                            className="mt-2 min-h-10 w-full rounded-lg bg-purple-50 px-3 text-xs font-bold text-purple-700 transition-colors hover:bg-purple-100 disabled:opacity-40 cursor-pointer"
+                          >
+                            إعفاء هذا الرسم
+                          </button>
                         </div>
                       </label>
                     ))}
@@ -614,7 +844,28 @@ function PaymentsContent() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">المادة الدراسية:</label>
+                  <select
+                    required
+                    value={subscriptionSubjectId}
+                    onChange={(e) => setSubscriptionSubjectId(e.target.value)}
+                    disabled={subscriptionSubjects.length === 0}
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-hidden disabled:opacity-60"
+                  >
+                    {subscriptionSubjects.length === 0 ? (
+                      <option value="">لا توجد مواد مسجلة</option>
+                    ) : (
+                      subscriptionSubjects.map((subject) => (
+                        <option key={subject.subjectId} value={subject.subjectId}>
+                          {subject.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">الشهر المراد سداده (YYYY-MM):</label>
                   <input
@@ -645,14 +896,14 @@ function PaymentsContent() {
                     : 'bg-emerald-50 border-emerald-200'
                 }`}>
                   <div>
-                    <div className="text-xs text-gray-700 font-bold">قيمة الاشتراك الشهري لهذا المستوى:</div>
+                    <div className="text-xs text-gray-700 font-bold">قيمة الاشتراك الشهري لهذه المادة:</div>
                     <div className="text-xl font-extrabold text-emerald-700 font-mono mt-0.5">
                       {formatEGP(subFee.subscriptionFee)}
                     </div>
                   </div>
                   <button
                     type="submit"
-                    disabled={isSubmitting || isPerLessonBlocked || !!selectedStudent.deletedAt}
+                    disabled={isSubmitting || isPerLessonBlocked || !!selectedStudent.deletedAt || !subscriptionSubjectId}
                     className={`px-6 py-2.5 font-bold rounded-xl transition-all flex items-center gap-2 ${
                       isPerLessonBlocked
                         ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
@@ -692,7 +943,10 @@ function PaymentsContent() {
                 selectedStudent.paymentGroups.map((group) => (
                   <div key={group.id} className="rounded-xl border border-gray-200 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-gray-700 text-sm">{group.receivedOn}</span>
+                      <span className="font-semibold text-gray-700 text-sm">
+                        {group.receivedOn}
+                        {group.subject?.name ? ` · ${group.subject.name}` : ''}
+                      </span>
                       <span className="font-bold text-emerald-600 font-mono whitespace-nowrap">
                         {formatEGP(group.totalAmount)}
                       </span>
@@ -724,6 +978,7 @@ function PaymentsContent() {
                 <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                   <tr>
                     <th className="py-3 px-4">تاريخ الاستلام</th>
+                    <th className="py-3 px-4">المادة</th>
                     <th className="py-3 px-4">إجمالي الدفعة</th>
                     <th className="py-3 px-4">المسؤول عن التسجيل</th>
                     <th className="py-3 px-4">الحالة</th>
@@ -734,7 +989,7 @@ function PaymentsContent() {
                   {!selectedStudent.paymentGroups ||
                   selectedStudent.paymentGroups.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-gray-400 text-xs">
+                      <td colSpan={isAdmin ? 6 : 5} className="py-6 text-center text-gray-400 text-xs">
                         لا توجد دفعات سابقة مسجلة
                       </td>
                     </tr>
@@ -743,6 +998,9 @@ function PaymentsContent() {
                       <tr key={group.id} className="hover:bg-gray-50/50">
                         <td className="py-3 px-4 font-semibold text-gray-700">
                           {group.receivedOn}
+                        </td>
+                        <td className="py-3 px-4 text-xs font-bold text-gray-800">
+                          {group.subject?.name || '-'}
                         </td>
                         <td className="py-3 px-4 font-bold text-emerald-600 font-mono">
                           {formatEGP(group.totalAmount)}
@@ -783,6 +1041,24 @@ function PaymentsContent() {
           </div>
         </div>
       )}
+
+      {/* Waive Charge(s) Modal (BR-22) */}
+      <ConfirmModal
+        isOpen={!!waiveTarget}
+        title={waiveTarget?.scope === 'subject' ? 'إعفاء كل رسوم المادة غير المسددة' : 'إعفاء رسم غير مسدد'}
+        message={
+          waiveTarget
+            ? waiveTarget.scope === 'subject'
+              ? `هل أنت متأكد من إعفاء جميع الرسوم غير المسددة لمادة (${waiveTarget.subjectName}) بإجمالي ${formatEGP(waiveTarget.totalAmount)}؟ الإعفاء نهائي ولا يمكن التراجع عنه وسيُستبعد من الرصيد المستحق.`
+              : `هل أنت متأكد من إعفاء الرسم المحدد لمادة (${waiveTarget.subjectName}) بقيمة ${formatEGP(waiveTarget.totalAmount)}؟ الإعفاء نهائي ولا يمكن التراجع عنه وسيُستبعد من الرصيد المستحق.`
+            : ''
+        }
+        confirmText="تأكيد الإعفاء"
+        isDanger={true}
+        isLoading={isWaiving}
+        onConfirm={handleWaiveCharges}
+        onCancel={() => setWaiveTarget(null)}
+      />
 
       {/* Void Payment Group Modal (FR-PAY-06) */}
       <ConfirmModal

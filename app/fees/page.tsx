@@ -1,94 +1,130 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '@/lib/auth-context';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
+import { getArabicErrorMessage } from '@/lib/errors';
 import { Level, Fee } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import {
   DollarSign,
-  Plus,
   Layers,
+  BookOpen,
   Calendar,
-  Lock,
   History,
   CheckCircle,
 } from 'lucide-react';
+
+function getCurrentCairoMonth() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date());
+}
 
 export default function FeesPage() {
   useProtected(true); // Admin only
 
   const [levels, setLevels] = useState<Level[]>([]);
   const [selectedLevelId, setSelectedLevelId] = useState('');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [fees, setFees] = useState<Fee[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   // Set/Edit Fee Form
-  const [month, setMonth] = useState('');
-
-  useEffect(() => {
-    setMonth(new Date().toISOString().slice(0, 7));
-  }, []);
+  const [month, setMonth] = useState(getCurrentCairoMonth);
   const [subscriptionFee, setSubscriptionFee] = useState<string>('');
   const [perLessonFee, setPerLessonFee] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
+
+  const selectedLevel = useMemo(
+    () => levels.find((level) => level.id === selectedLevelId),
+    [levels, selectedLevelId]
+  );
+
+  // Subjects offered by the selected shared level.
+  const offeredSubjects = useMemo(() => {
+    return (selectedLevel?.subjects || []).filter(
+      (subject) => subject.isOffered && subject.isActive
+    );
+  }, [selectedLevel]);
 
   // Load levels
   useEffect(() => {
     async function init() {
       try {
-        setIsLoading(true);
         const data = await api.get<Level[]>('/subjects/levels');
-        setLevels(data || []);
-        if (data && data.length > 0) {
-          setSelectedLevelId(data[0].id);
+        const list = data || [];
+        setLevels(list);
+        if (list.length > 0) {
+          setSelectedLevelId(list[0].id);
+          const firstOffer = (list[0].subjects || []).find(
+            (subject) => subject.isOffered && subject.isActive
+          );
+          setSelectedSubjectId(firstOffer?.id || '');
         }
       } catch {
         setError('تعذر تحميل بيانات المستويات');
-      } finally {
-        setIsLoading(false);
       }
     }
     init();
   }, []);
 
-  // Load fees history for selected level
+  const handleLevelChange = (levelId: string) => {
+    setSelectedLevelId(levelId);
+    const level = levels.find((item) => item.id === levelId);
+    const firstOffer = (level?.subjects || []).find(
+      (subject) => subject.isOffered && subject.isActive
+    );
+    setSelectedSubjectId(firstOffer?.id || '');
+    setSubscriptionFee('');
+    setPerLessonFee('');
+  };
+
+  // Load all fees of the selected level (history across its subjects).
   const fetchFees = useCallback(async () => {
-    if (!selectedLevelId || !month) return;
+    if (!selectedLevelId) return;
     try {
       const data = await api.get<Fee[]>(`/fees?levelId=${selectedLevelId}`);
       setFees(data || []);
-
-      // If fees exist for current month or recent, fill in inputs
-      const currentMonthFee = (data || []).find((f) => f.month === month);
-      if (currentMonthFee) {
-        setSubscriptionFee(currentMonthFee.subscriptionFee.toString());
-        setPerLessonFee(currentMonthFee.perLessonFee.toString());
-      } else if (data && data.length > 0) {
-        // Carry forward suggestion
-        setSubscriptionFee(data[0].subscriptionFee.toString());
-        setPerLessonFee(data[0].perLessonFee.toString());
-      } else {
-        setSubscriptionFee('');
-        setPerLessonFee('');
-      }
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل بيانات المصروفات');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تحميل بيانات المصروفات'));
     }
-  }, [selectedLevelId, month]);
+  }, [selectedLevelId]);
 
   useEffect(() => {
     fetchFees();
   }, [fetchFees]);
 
+  // Fill the form from the selected subject's fee for the chosen month.
+  useEffect(() => {
+    if (!selectedSubjectId || !month) {
+      setSubscriptionFee('');
+      setPerLessonFee('');
+      return;
+    }
+    const subjectFees = fees.filter((fee) => fee.subjectId === selectedSubjectId);
+    const currentMonthFee = subjectFees.find((fee) => fee.month === month);
+    const suggestion = currentMonthFee || subjectFees[0];
+    if (suggestion) {
+      setSubscriptionFee(suggestion.subscriptionFee.toString());
+      setPerLessonFee(suggestion.perLessonFee.toString());
+    } else {
+      setSubscriptionFee('');
+      setPerLessonFee('');
+    }
+  }, [fees, selectedSubjectId, month]);
+
   // Submit / Upsert Fee (BR-17.3, BR-17.4)
   const handleSubmitFee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedLevelId || !month) return;
+    if (!selectedLevelId || !selectedSubjectId || !month) {
+      setError('يرجى اختيار المستوى والمادة والشهر أولاً');
+      return;
+    }
 
     const subNum = parseFloat(subscriptionFee);
     const lessonNum = parseFloat(perLessonFee);
@@ -103,53 +139,80 @@ export default function FeesPage() {
       setError(null);
       await api.post('/fees', {
         levelId: selectedLevelId,
+        subjectId: selectedSubjectId,
         month,
         subscriptionFee: subNum,
         perLessonFee: lessonNum,
       });
 
-      setSuccess(`تم حفظ وتحديد مصروفات شهر ${month} بنجاح`);
-      setSubscriptionFee('');
-      setPerLessonFee('');
+      setSuccess(`تم حفظ وتحديد مصروفات مادة (${subjectNameOf(selectedSubjectId)}) لشهر ${month} بنجاح`);
       fetchFees();
-    } catch (err: any) {
-      setError(err?.message || 'تعذر حفظ المصروفات');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر حفظ المصروفات'));
     } finally {
       setIsSaving(false);
     }
   };
 
-  const selectedLevel = levels.find((l) => l.id === selectedLevelId);
+  function subjectNameOf(subjectId: string) {
+    return (
+      offeredSubjects.find((subject) => subject.id === subjectId)?.name ||
+      fees.find((fee) => fee.subjectId === subjectId)?.subject?.name ||
+      ''
+    );
+  }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Title */}
       <div>
         <h1 className="text-2xl font-extrabold text-gray-900">إدارة المصروفات والرسوم</h1>
         <p className="text-sm text-gray-500 mt-1">
-          تحديد قيمة الاشتراك الشهري ورسم الحصة المنفردة لكل مستوى دراسي اعتباراً من أول الشهر
+          تحديد قيمة الاشتراك الشهري ورسم الحصة المنفردة لكل مادة داخل المستوى الدراسي
         </p>
       </div>
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
       {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
-      {/* Level Selector */}
-      <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center gap-3">
-        <Layers className="w-5 h-5 text-blue-600" />
-        <label className="text-sm font-bold text-gray-800 shrink-0">اختر المستوى الدراسي:</label>
-        <select
-          value={selectedLevelId}
-          onChange={(e) => setSelectedLevelId(e.target.value)}
-          className="w-full sm:w-80 px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-        >
-          {levels.map((lvl) => (
-            <option key={lvl.id} value={lvl.id}>
-              {lvl.subject?.name ? `${lvl.subject.name} - ` : ''}
-              {lvl.name}
-            </option>
-          ))}
-        </select>
+      {/* Level & Subject Selector */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Layers className="h-5 w-5 shrink-0 text-blue-600" />
+          <label className="shrink-0 text-sm font-bold text-gray-800">المستوى:</label>
+          <select
+            value={selectedLevelId}
+            onChange={(e) => handleLevelChange(e.target.value)}
+            className="w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+          >
+            {levels.map((lvl) => (
+              <option key={lvl.id} value={lvl.id}>
+                {lvl.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <BookOpen className="h-5 w-5 shrink-0 text-purple-600" />
+          <label className="shrink-0 text-sm font-bold text-gray-800">المادة:</label>
+          <select
+            value={selectedSubjectId}
+            onChange={(e) => setSelectedSubjectId(e.target.value)}
+            disabled={offeredSubjects.length === 0}
+            className="w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
+          >
+            {offeredSubjects.length === 0 ? (
+              <option value="">لا توجد مواد في هذا المستوى</option>
+            ) : (
+              offeredSubjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))
+            )}
+          </select>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -160,6 +223,11 @@ export default function FeesPage() {
             <h2 className="text-base font-bold text-gray-900">
               تحديد مصروفات شهر جديد / تحديث المصروفات
             </h2>
+            {selectedSubjectId && (
+              <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-purple-700">
+                {subjectNameOf(selectedSubjectId)}
+              </span>
+            )}
           </div>
 
           <form onSubmit={handleSubmitFee} className="space-y-4">
@@ -217,7 +285,7 @@ export default function FeesPage() {
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={isSaving || !selectedLevelId}
+                disabled={isSaving || !selectedLevelId || !selectedSubjectId}
                 className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-emerald-500/20 text-sm transition-all disabled:opacity-50"
               >
                 {isSaving ? (
@@ -250,6 +318,7 @@ export default function FeesPage() {
               <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                 <tr>
                   <th className="py-3 px-4">الشهر الساري</th>
+                  <th className="py-3 px-4">المادة</th>
                   <th className="py-3 px-4">الاشتراك الشهري</th>
                   <th className="py-3 px-4">رسم الحصة</th>
                 </tr>
@@ -257,7 +326,7 @@ export default function FeesPage() {
               <tbody className="divide-y divide-gray-100">
                 {fees.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="py-8 text-center text-gray-400">
+                    <td colSpan={4} className="py-8 text-center text-gray-400">
                       لم يتم تسجيل مصروفات لهذا المستوى بعد
                     </td>
                   </tr>
@@ -266,6 +335,9 @@ export default function FeesPage() {
                     <tr key={fee.id} className="hover:bg-gray-50/50">
                       <td className="py-3 px-4 font-mono font-bold text-gray-700">
                         {fee.month}
+                      </td>
+                      <td className="py-3 px-4 text-xs font-bold text-gray-800">
+                        {fee.subject?.name || subjectNameOf(fee.subjectId) || '-'}
                       </td>
                       <td className="py-3 px-4 font-mono font-bold text-gray-900">
                         {formatEGP(fee.subscriptionFee)}

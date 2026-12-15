@@ -1,3 +1,8 @@
+import {
+  clearStudentsDirectoryCache,
+  invalidateDirectoryCacheForMutation,
+} from './students-cache';
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export class ApiError extends Error {
@@ -23,12 +28,14 @@ export function setToken(token: string): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem('token', token);
   document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=Lax`;
+  clearStudentsDirectoryCache();
 }
 
 export function removeToken(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem('token');
   document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+  clearStudentsDirectoryCache();
 }
 
 export function getStoredUser(): unknown | null {
@@ -88,25 +95,41 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    let errorData: any = null;
+    interface ApiErrorPayload {
+      error?: string | { code?: string; message?: string };
+      message?: string;
+      code?: string;
+    }
+
+    let errorData: ApiErrorPayload | null = null;
     try {
-      errorData = await response.json();
+      errorData = (await response.json()) as ApiErrorPayload;
     } catch {
       // Not JSON
     }
 
+    const nestedError =
+      errorData && typeof errorData.error === 'object' && errorData.error !== null
+        ? errorData.error
+        : null;
+
     const message =
-      errorData?.error?.message ||
+      nestedError?.message ||
       errorData?.message ||
-      (typeof errorData?.error === 'string' ? errorData?.error : null) ||
+      (typeof errorData?.error === 'string' ? errorData.error : null) ||
       `خطأ في الطلب: ${response.status} ${response.statusText}`;
 
     throw new ApiError(
       response.status,
       message,
-      errorData?.error?.code || errorData?.code,
+      nestedError?.code || errorData?.code,
       errorData
     );
+  }
+
+  const method = (options.method || 'GET').toUpperCase();
+  if (method !== 'GET') {
+    invalidateDirectoryCacheForMutation(normalizedEndpoint);
   }
 
   // Check if response is empty

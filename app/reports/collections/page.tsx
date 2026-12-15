@@ -31,6 +31,10 @@ interface DailyCollectionItem {
     name: string;
     username: string;
   };
+  charge?: {
+    subject?: { id: string; name: string } | null;
+    level?: { id: string; name: string } | null;
+  } | null;
 }
 
 export default function DailyCollectionsPage() {
@@ -75,6 +79,7 @@ export default function DailyCollectionsPage() {
     const headers = [
       'رقم الطالب',
       'اسم الطالب',
+      'المادة',
       'حالة الطالب',
       'مبلغ السداد',
       'تاريخ الاستلام',
@@ -85,6 +90,7 @@ export default function DailyCollectionsPage() {
     const rows = payments.map((p) => [
       p.student?.studentNumber,
       p.student?.fullName,
+      p.charge?.subject?.name || '-',
       p.student?.deletedAt ? 'محذوف من السجل النشط' : 'نشط',
       p.amount,
       p.receivedOn,
@@ -162,6 +168,7 @@ export default function DailyCollectionsPage() {
               <tr>
                 <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">رقم الطالب</th>
                 <th className="py-3 px-2 sm:px-4">اسم الطالب</th>
+                <th className="py-3 px-2 sm:px-4">المادة</th>
                 <th className="py-3 px-2 sm:px-4">المبلغ المسدد</th>
                 <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">تاريخ الاستلام</th>
                 <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">وقت التسجيل</th>
@@ -171,13 +178,13 @@ export default function DailyCollectionsPage() {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-400">
+                  <td colSpan={7} className="py-12 text-center text-gray-400">
                     جاري تحميل التحصيلات...
                   </td>
                 </tr>
               ) : payments.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-400">
+                  <td colSpan={7} className="py-12 text-center text-gray-400">
                     لا توجد أي تحصيلات مسجلة في هذا التاريخ
                   </td>
                 </tr>
@@ -199,6 +206,9 @@ export default function DailyCollectionsPage() {
                           محذوف من السجل النشط
                         </span>
                       )}
+                    </td>
+                    <td className="py-3 px-2 sm:px-4 text-xs font-bold text-gray-700">
+                      {p.charge?.subject?.name || '-'}
                     </td>
                     <td className="py-3 px-2 sm:px-4 font-mono font-bold text-emerald-600 text-sm sm:text-base whitespace-nowrap">
                       {formatEGP(p.amount)}

@@ -1,20 +1,25 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
+import { getArabicErrorMessage } from '@/lib/errors';
+import {
+  getCachedStudentsPage,
+  getCachedSubjects,
+  setCachedStudentsPage,
+  setCachedSubjects,
+} from '@/lib/students-cache';
 import { Student, PaginatedResult, Subject, Level, StudentStatus } from '@/lib/types';
-import { formatEGP } from '@/lib/format';
+import { formatEGP, formatNumber } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
 import {
   Search,
   UserPlus,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
-  Filter,
   X,
   Download,
   AlertCircle,
@@ -23,14 +28,24 @@ import {
   Building,
 } from 'lucide-react';
 
+interface StudentsListResponse extends PaginatedResult<Student> {
+  pagination?: {
+    totalPages?: number;
+    totalItems?: number;
+  };
+}
+
+function getCairoTodayDate() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 export default function StudentsPage() {
   useProtected();
-
-  // Data states
-  const [students, setStudents] = useState<Student[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,38 +57,71 @@ export default function StudentsPage() {
   // Pagination states
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
 
-  // Load subjects and their levels for cascading filters
+  const queryString = useMemo(() => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (selectedSubjectId) params.set('subjectId', selectedSubjectId);
+    if (selectedLevelId) params.set('levelId', selectedLevelId);
+    if (statusFilter !== 'ALL') params.set('status', statusFilter);
+    if (debtFilter === 'DEBT') params.set('hasDebt', 'true');
+    if (debtFilter === 'CLEAR') params.set('hasDebt', 'false');
+    params.set('page', page.toString());
+    params.set('pageSize', pageSize.toString());
+    return params.toString();
+  }, [searchQuery, selectedSubjectId, selectedLevelId, statusFilter, debtFilter, page, pageSize]);
+
+  const initialCachedStudents = getCachedStudentsPage(queryString);
+  const initialCachedSubjects = getCachedSubjects();
+
+  // Data states (hydrated immediately from cache when returning with unchanged state)
+  const [students, setStudents] = useState<Student[]>(() => initialCachedStudents?.data ?? []);
+  const [subjects, setSubjects] = useState<Subject[]>(() => initialCachedSubjects ?? []);
+  const [isLoading, setIsLoading] = useState(() => !initialCachedStudents);
+  const [error, setError] = useState<string | null>(null);
+  const [totalPages, setTotalPages] = useState(() => initialCachedStudents?.totalPages ?? 1);
+  const [total, setTotal] = useState(() => initialCachedStudents?.total ?? 0);
+
+  // Load subjects and their levels for cascading filters (skip if cached and fresh)
   useEffect(() => {
+    if (getCachedSubjects()) {
+      return;
+    }
+    let cancelled = false;
     async function loadSubjects() {
       try {
         const data = await api.get<Subject[]>('/subjects');
-        setSubjects(data || []);
-      } catch (err: any) {
+        const list = data || [];
+        setCachedSubjects(list);
+        if (!cancelled) {
+          setSubjects(list);
+        }
+      } catch (err) {
         console.error('Failed to load subjects for filter:', err);
       }
     }
     loadSubjects();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Compute available levels for the currently selected subject
+  // Compute available levels for the currently selected subject.
+  // Levels are shared across subjects, so de-duplicate by level id.
   const availableLevels = useMemo(() => {
-    if (!selectedSubjectId) {
-      // If no subject selected, list all active levels across all subjects
-      const allLevels: Level[] = [];
-      subjects.forEach((subj) => {
-        if (subj.levels) {
-          subj.levels.forEach((lvl) => {
-            allLevels.push({ ...lvl, subject: subj });
-          });
+    const byId = new Map<string, Level>();
+    const source = selectedSubjectId
+      ? subjects.filter((subj) => subj.id === selectedSubjectId)
+      : subjects;
+    source.forEach((subj) => {
+      (subj.levels || []).forEach((lvl) => {
+        if ((lvl as { isOffered?: boolean }).isOffered === false) return;
+        if (!byId.has(lvl.id)) {
+          byId.set(lvl.id, { ...lvl, subject: subj });
         }
       });
-      return allLevels;
-    }
-    const found = subjects.find((s) => s.id === selectedSubjectId);
-    return (found?.levels || []).map((lvl) => ({ ...lvl, subject: found }));
+    });
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   }, [subjects, selectedSubjectId]);
 
   // When subject changes, reset level if not in available levels
@@ -112,49 +160,69 @@ export default function StudentsPage() {
     setPage(1);
   };
 
-  // Fetch students with combined filters
-  const fetchStudents = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) params.set('q', searchQuery.trim());
-      if (selectedSubjectId) params.set('subjectId', selectedSubjectId);
-      if (selectedLevelId) params.set('levelId', selectedLevelId);
-      if (statusFilter !== 'ALL') params.set('status', statusFilter);
-      if (debtFilter === 'DEBT') params.set('hasDebt', 'true');
-      if (debtFilter === 'CLEAR') params.set('hasDebt', 'false');
-
-      params.set('page', page.toString());
-      params.set('pageSize', pageSize.toString());
-
-      const res = await api.get<any>(`/students?${params.toString()}`);
-      setStudents(res.data || []);
-      setTotalPages(res.totalPages || res.pagination?.totalPages || 1);
-      setTotal(res.total ?? res.pagination?.totalItems ?? (res.data || []).length);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل قائمة الطلاب');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [searchQuery, selectedSubjectId, selectedLevelId, statusFilter, debtFilter, page, pageSize]);
-
-  // Debounce search query changes
+  // Fetch students with cache check and search debounce
   useEffect(() => {
+    let cancelled = false;
+
+    const loadStudents = async () => {
+      const cached = getCachedStudentsPage(queryString);
+      if (cached) {
+        if (!cancelled) {
+          setStudents(cached.data);
+          setTotalPages(cached.totalPages);
+          setTotal(cached.total);
+          setError(null);
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      try {
+        setIsLoading(true);
+        setError(null);
+        const res = await api.get<StudentsListResponse>(`/students?${queryString}`);
+        const rows = res.data || [];
+        const resolvedTotalPages = res.totalPages || res.pagination?.totalPages || 1;
+        const resolvedTotal = res.total ?? res.pagination?.totalItems ?? rows.length;
+        setCachedStudentsPage(queryString, {
+          data: rows,
+          total: resolvedTotal,
+          totalPages: resolvedTotalPages,
+        });
+        if (!cancelled) {
+          setStudents(rows);
+          setTotalPages(resolvedTotalPages);
+          setTotal(resolvedTotal);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(getArabicErrorMessage(err, 'تعذر تحميل قائمة الطلاب'));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    const delayMs = searchQuery.trim() && !getCachedStudentsPage(queryString) ? 300 : 0;
     const timer = setTimeout(() => {
-      fetchStudents();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [fetchStudents]);
+      void loadStudents();
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [queryString, searchQuery]);
 
   // Export current filtered list to CSV
   const handleExportCSV = () => {
     const headers = [
       'رقم الطالب',
       'اسم الطالب',
-      'المادة',
       'المستوى الدراسي',
+      'المواد المسجلة (رقم المادة)',
       'هاتف الطالب',
       'هاتف ولي الأمر',
       'اسم ولي الأمر',
@@ -163,21 +231,25 @@ export default function StudentsPage() {
       'الرصيد المستحق (ج.م)',
     ];
 
-    const rows = students.map((s) => [
-      s.studentNumber,
-      s.fullName,
-      s.subjectName || s.currentLevel?.subject?.name || '-',
-      s.levelName || s.currentLevel?.name || '-',
-      s.studentPhone || '',
-      s.guardianPhone || '',
-      s.guardianName || '',
-      s.school || '',
-      s.status === 'ACTIVE' ? 'نشط' : 'غير نشط',
-      s.outstandingBalance || 0,
-    ]);
+    const rows = students.map((s) => {
+      const subjectLabels = (s.subjects ?? []).map(
+        (subject) => `${subject.subjectName} (#${subject.subjectStudentNumber})`
+      );
+      return [
+        s.studentNumber,
+        s.fullName,
+        s.levelName || s.currentLevel?.name || '-',
+        subjectLabels.join(' / ') || s.subjectName || '-',
+        s.studentPhone || '',
+        s.guardianPhone || '',
+        s.guardianName || '',
+        s.school || '',
+        s.status === 'ACTIVE' ? 'نشط' : 'غير نشط',
+        s.outstandingBalance || 0,
+      ];
+    });
 
-    const dateStr = new Date().toISOString().split('T')[0];
-    downloadCSV(`دليل_الطلاب_${dateStr}`, headers, rows);
+    downloadCSV(`دليل_الطلاب_${getCairoTodayDate()}`, headers, rows);
   };
 
   return (
@@ -188,7 +260,7 @@ export default function StudentsPage() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-black text-gray-900 tracking-tight">سجل الطلاب</h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              {total} طالب
+              {formatNumber(total)} طالب
             </span>
           </div>
           <p className="text-sm text-gray-500 mt-1">
@@ -309,7 +381,7 @@ export default function StudentsPage() {
             <select
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value as any);
+                setStatusFilter(e.target.value as 'ALL' | StudentStatus);
                 setPage(1);
               }}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
@@ -326,7 +398,7 @@ export default function StudentsPage() {
             <select
               value={debtFilter}
               onChange={(e) => {
-                setDebtFilter(e.target.value as any);
+                setDebtFilter(e.target.value as 'ALL' | 'DEBT' | 'CLEAR');
                 setPage(1);
               }}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
@@ -371,12 +443,22 @@ export default function StudentsPage() {
                   <span className="shrink-0 rounded-lg bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-700">
                     #{student.studentNumber}
                   </span>
-                  <Link
-                    href={`/students/${student.id}`}
-                    className="min-w-0 flex-1 break-words text-sm font-bold text-gray-900 hover:text-blue-600"
-                  >
-                    {student.fullName}
-                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/students/${student.id}`}
+                      className="block break-words text-sm font-bold text-gray-900 hover:text-blue-600"
+                    >
+                      {student.fullName}
+                    </Link>
+                    {(student.levelName || student.currentLevel?.name) && (
+                      <span className="mt-0.5 block text-[11px] font-semibold text-gray-400">
+                        {student.levelName || student.currentLevel?.name}
+                        {student.subjects && student.subjects.length > 0
+                          ? ` · ${student.subjects.map((subject) => subject.subjectName).join(' / ')}`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
                   <span
                     className={`max-w-28 shrink-0 break-words rounded-lg px-2 py-1 text-center text-[11px] font-bold ${
                       balance > 0
@@ -398,7 +480,7 @@ export default function StudentsPage() {
               <tr>
                 <th className="py-3.5 px-4 w-24">رقم القيد</th>
                 <th className="py-3.5 px-4">اسم الطالب</th>
-                <th className="py-3.5 px-4">المادة والمستوى</th>
+                <th className="py-3.5 px-4">المستوى والمواد</th>
                 <th className="py-3.5 px-4">الموقف المالي</th>
                 <th className="py-3.5 px-4">الحالة</th>
               </tr>
@@ -470,17 +552,33 @@ export default function StudentsPage() {
                         )}
                       </td>
 
-                      {/* Subject & Level */}
+                      {/* Subjects & Level */}
                       <td className="py-3.5 px-4 text-gray-700">
-                        {subjectName || levelName ? (
-                          <div className="flex flex-col">
+                        {subjectName || levelName || (student.subjects?.length ?? 0) > 0 ? (
+                          <div className="flex flex-col gap-1">
                             <span className="font-bold text-xs text-gray-800">
                               {levelName || '-'}
                             </span>
-                            {subjectName && (
-                              <span className="text-[11px] text-gray-400 font-semibold">
-                                {subjectName}
-                              </span>
+                            {student.subjects && student.subjects.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {student.subjects.map((subject) => (
+                                  <span
+                                    key={`${subject.subjectId}-${subject.subjectStudentNumber}`}
+                                    className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600"
+                                  >
+                                    <span>{subject.subjectName}</span>
+                                    <span className="font-mono text-blue-700">
+                                      #{subject.subjectStudentNumber}
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              subjectName && (
+                                <span className="text-[11px] text-gray-400 font-semibold">
+                                  {subjectName}
+                                </span>
+                              )
                             )}
                           </div>
                         ) : (

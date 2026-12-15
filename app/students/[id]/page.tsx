@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { getArabicErrorMessage } from '@/lib/errors';
-import { Student, StudentAttendanceReport, StudentExamResult } from '@/lib/types';
+import { Student, StudentAttendanceReport, StudentExamResult, Level } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -15,8 +15,6 @@ import {
   User,
   BookOpen,
   ArrowRight,
-  Phone,
-  School,
   Calendar,
   FileText,
   CreditCard,
@@ -28,7 +26,6 @@ import {
   Receipt,
   Banknote,
   RotateCcw,
-  Hash,
   Sparkles,
 } from 'lucide-react';
 
@@ -94,15 +91,30 @@ function StudentDetailContent() {
   const [isWaivingCharge, setIsWaivingCharge] = useState(false);
 
   // Reopen monthly billing state (SRS v2.0 - Admin only)
-  const [reopenMonth, setReopenMonth] = useState<string | null>(null);
+  const [reopenBilling, setReopenBilling] = useState<{
+    month: string;
+    subjectId: string;
+    subjectName: string;
+  } | null>(null);
   const [isReopening, setIsReopening] = useState(false);
   const [billingMethodChange, setBillingMethodChange] = useState<{
     month: string;
+    subjectId: string;
+    subjectName: string;
     method: 'SUBSCRIPTION' | 'PER_LESSON';
   } | null>(null);
   const [isChangingBillingMethod, setIsChangingBillingMethod] = useState(false);
   const currentCairoMonth = getCurrentCairoMonth();
   const [billingMonth, setBillingMonth] = useState(currentCairoMonth);
+
+  // Subject enrollments management (Admin only)
+  const [levels, setLevels] = useState<Level[]>([]);
+  const [selectedAddSubjectId, setSelectedAddSubjectId] = useState('');
+  const [isAddingSubject, setIsAddingSubject] = useState(false);
+  const [removeSubject, setRemoveSubject] = useState<{ subjectId: string; name: string } | null>(
+    null
+  );
+  const [isRemovingSubject, setIsRemovingSubject] = useState(false);
 
   const fetchStudent = useCallback(async () => {
     if (!studentId) return;
@@ -136,6 +148,23 @@ function StudentDetailContent() {
   useEffect(() => {
     fetchStudent();
   }, [fetchStudent]);
+
+  // Load shared levels (with offered subjects) for the Add/Remove subject UI.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLevels() {
+      try {
+        const data = await api.get<Level[]>('/subjects/levels');
+        if (!cancelled) setLevels(data || []);
+      } catch {
+        // Non-blocking: the profile still renders without the enrollment editor.
+      }
+    }
+    loadLevels();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!studentId) return;
@@ -263,18 +292,21 @@ function StudentDetailContent() {
     }
   };
 
-  // Handle Reopen Monthly Billing State (SRS v2.0, PERM-11)
+  // Handle Reopen Monthly Billing State (SRS v2.0, PERM-11) — per subject
   const handleReopenMonth = async () => {
-    if (!reopenMonth || !studentId) return;
+    if (!reopenBilling || !studentId) return;
     try {
       setIsReopening(true);
       setError(null);
       await api.post('/billing/reopen', {
         studentId,
-        month: reopenMonth,
+        month: reopenBilling.month,
+        subjectId: reopenBilling.subjectId,
       });
-      setSuccess(`تم إعادة ضبط طريقة الدفع لشهر (${reopenMonth}) بنجاح`);
-      setReopenMonth(null);
+      setSuccess(
+        `تم إعادة ضبط طريقة الدفع لمادة (${reopenBilling.subjectName}) لشهر (${reopenBilling.month}) بنجاح`
+      );
+      setReopenBilling(null);
       fetchStudent();
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر إعادة ضبط طريقة الدفع'));
@@ -290,12 +322,13 @@ function StudentDetailContent() {
       setError(null);
       await api.patch('/billing/method', {
         studentId,
+        subjectId: billingMethodChange.subjectId,
         method: billingMethodChange.method,
       });
       setSuccess(
         billingMethodChange.method === 'SUBSCRIPTION'
-          ? 'تم تغيير طريقة المحاسبة إلى اشتراك شهري آجل لهذا الشهر'
-          : 'تم تغيير طريقة المحاسبة إلى نظام الحصة لهذا الشهر'
+          ? `تم تغيير طريقة المحاسبة لمادة (${billingMethodChange.subjectName}) إلى اشتراك شهري آجل لهذا الشهر`
+          : `تم تغيير طريقة المحاسبة لمادة (${billingMethodChange.subjectName}) إلى نظام الحصة لهذا الشهر`
       );
       setBillingMethodChange(null);
       fetchStudent();
@@ -303,6 +336,40 @@ function StudentDetailContent() {
       setError(getArabicErrorMessage(err, 'تعذر تغيير طريقة المحاسبة الشهرية'));
     } finally {
       setIsChangingBillingMethod(false);
+    }
+  };
+
+  // Add a subject to the student's current level for the current month.
+  const handleAddSubject = async () => {
+    if (!studentId || !selectedAddSubjectId) return;
+    try {
+      setIsAddingSubject(true);
+      setError(null);
+      await api.post(`/students/${studentId}/subjects`, { subjectId: selectedAddSubjectId });
+      setSuccess('تمت إضافة المادة الدراسية للطالب بنجاح');
+      setSelectedAddSubjectId('');
+      fetchStudent();
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر إضافة المادة الدراسية'));
+    } finally {
+      setIsAddingSubject(false);
+    }
+  };
+
+  // Remove a subject enrollment from the current month (history is kept).
+  const handleRemoveSubject = async () => {
+    if (!studentId || !removeSubject) return;
+    try {
+      setIsRemovingSubject(true);
+      setError(null);
+      await api.delete(`/students/${studentId}/subjects/${removeSubject.subjectId}`);
+      setSuccess(`تم إلغاء تسجيل مادة (${removeSubject.name}) لهذا الشهر`);
+      setRemoveSubject(null);
+      fetchStudent();
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر إلغاء تسجيل المادة'));
+    } finally {
+      setIsRemovingSubject(false);
     }
   };
 
@@ -333,6 +400,13 @@ function StudentDetailContent() {
   const voidedCharges = allCharges.filter((charge) => charge.status === 'VOIDED');
   const billingStates = student.billingStates || [];
   const monthlyBillingStates = billingStates.filter((state) => state.month === billingMonth);
+  const currentSubjects = student.currentSubjects || [];
+  const enrolledSubjectIds = new Set(currentSubjects.map((subject) => subject.subjectId));
+  const studentLevelId = student.levelId || student.currentLevel?.id || null;
+  const studentLevel = levels.find((level) => level.id === studentLevelId) || null;
+  const addableSubjects = (studentLevel?.subjects || []).filter(
+    (subject) => subject.isOffered && subject.isActive && !enrolledSubjectIds.has(subject.id)
+  );
   const paymentGroups = student.paymentGroups || [];
   const activePaymentGroups = paymentGroups.filter((group) => !group.isVoided);
   const voidedPaymentGroups = paymentGroups.filter((group) => group.isVoided);
@@ -521,6 +595,92 @@ function StudentDetailContent() {
         </div>
       </div>
 
+      {/* Subjects within the student's single level (multi-subject enrollment) */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
+          <h3 className="font-bold text-gray-900 flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-blue-600" />
+            <span>المواد الدراسية المسجلة</span>
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full bg-blue-50 px-2.5 py-1 font-bold text-blue-700">
+              المستوى: {student.currentLevel?.name || student.levelName || '-'}
+            </span>
+            <span className="text-gray-500">{currentSubjects.length} مادة</span>
+          </div>
+        </div>
+
+        {currentSubjects.length === 0 ? (
+          <p className="py-4 text-center text-sm text-gray-400">
+            لا توجد مواد مسجلة للطالب في الشهر الحالي
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {currentSubjects.map((subject) => (
+              <div
+                key={subject.enrollmentId}
+                className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50/60 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-bold text-gray-900">{subject.name}</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-gray-500">
+                    رقم الطالب في المادة:{' '}
+                    <span className="font-mono text-blue-700">
+                      #{subject.subjectStudentNumber}
+                    </span>
+                  </p>
+                </div>
+                {isAdmin && !student.deletedAt && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRemoveSubject({ subjectId: subject.subjectId, name: subject.name })
+                    }
+                    className="min-h-9 shrink-0 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                    title="إلغاء تسجيل المادة من الشهر الحالي"
+                  >
+                    إلغاء
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {isAdmin && !student.deletedAt && (
+          <div className="flex flex-col gap-2 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 p-3 sm:flex-row sm:items-center">
+            <label className="shrink-0 text-xs font-bold text-gray-600">
+              إضافة مادة من مواد نفس المستوى:
+            </label>
+            <select
+              value={selectedAddSubjectId}
+              onChange={(event) => setSelectedAddSubjectId(event.target.value)}
+              disabled={addableSubjects.length === 0 || isAddingSubject}
+              className="min-h-10 w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold disabled:opacity-60"
+            >
+              <option value="">
+                {addableSubjects.length === 0
+                  ? 'لا توجد مواد أخرى متاحة في هذا المستوى'
+                  : 'اختر المادة'}
+              </option>
+              {addableSubjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleAddSubject}
+              disabled={!selectedAddSubjectId || isAddingSubject}
+              className="min-h-10 shrink-0 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {isAddingSubject ? 'جاري الإضافة...' : 'إضافة المادة'}
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Monthly Billing States & Reopen Month (SRS v2.0 - Admin Only) */}
       {billingStates.length > 0 && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
@@ -541,7 +701,7 @@ function StudentDetailContent() {
                 />
               </label>
               <span className="text-xs text-gray-500">
-                {monthlyBillingStates.length} شهر في العرض
+                {monthlyBillingStates.length} مادة في العرض
               </span>
             </div>
           </div>
@@ -551,6 +711,7 @@ function StudentDetailContent() {
               <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                 <tr>
                   <th className="py-3 px-2 sm:px-4">الشهر</th>
+                  <th className="py-3 px-2 sm:px-4">المادة</th>
                   <th className="py-3 px-2 sm:px-4">طريقة المحاسبة المعتمدة</th>
                   <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">الحالة</th>
                   <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">تاريخ الاعتماد</th>
@@ -561,16 +722,24 @@ function StudentDetailContent() {
                 {monthlyBillingStates.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={canManageFinancial ? 5 : 4}
+                      colSpan={canManageFinancial ? 6 : 5}
                       className="px-4 py-8 text-center text-gray-400"
                     >
                       لا توجد طريقة محاسبة مسجلة لشهر {billingMonth}
                     </td>
                   </tr>
                 ) : (
-                  monthlyBillingStates.map((st) => (
+                  monthlyBillingStates.map((st) => {
+                    const subjectLabel =
+                      st.subject?.name ||
+                      currentSubjects.find((subject) => subject.subjectId === st.subjectId)?.name ||
+                      'المادة';
+                    return (
                   <tr key={st.id} className="hover:bg-gray-50/50">
                     <td className="py-3 px-2 sm:px-4 font-mono font-bold text-gray-800">{st.month}</td>
+                    <td className="py-3 px-2 sm:px-4 text-xs font-bold text-gray-800">
+                      {subjectLabel}
+                    </td>
                     <td className="py-3 px-2 sm:px-4">
                       {st.method === 'SUBSCRIPTION' || (st as any).billingMethod === 'SUBSCRIPTION' ? (
                         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
@@ -605,7 +774,12 @@ function StudentDetailContent() {
                                 type="button"
                                 disabled={st.method === 'SUBSCRIPTION' || isChangingBillingMethod}
                                 onClick={() =>
-                                  setBillingMethodChange({ month: st.month, method: 'SUBSCRIPTION' })
+                                  setBillingMethodChange({
+                                    month: st.month,
+                                    subjectId: st.subjectId,
+                                    subjectName: subjectLabel,
+                                    method: 'SUBSCRIPTION',
+                                  })
                                 }
                                 className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-40"
                               >
@@ -615,7 +789,12 @@ function StudentDetailContent() {
                                 type="button"
                                 disabled={st.method === 'PER_LESSON' || isChangingBillingMethod}
                                 onClick={() =>
-                                  setBillingMethodChange({ month: st.month, method: 'PER_LESSON' })
+                                  setBillingMethodChange({
+                                    month: st.month,
+                                    subjectId: st.subjectId,
+                                    subjectName: subjectLabel,
+                                    method: 'PER_LESSON',
+                                  })
                                 }
                                 className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-40"
                               >
@@ -626,9 +805,15 @@ function StudentDetailContent() {
                           {isAdmin && !student.deletedAt && st.isConfirmed && (
                             <button
                               type="button"
-                              onClick={() => setReopenMonth(st.month)}
+                              onClick={() =>
+                                setReopenBilling({
+                                  month: st.month,
+                                  subjectId: st.subjectId,
+                                  subjectName: subjectLabel,
+                                })
+                              }
                               className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:text-indigo-900 font-bold px-2 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer"
-                              title="إعادة ضبط طريقة الدفع للشهر وإلغاء الرسوم غير المسددة"
+                              title="إعادة ضبط طريقة الدفع للمادة وإلغاء الرسوم غير المسددة"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                               <span className="hidden sm:inline">إعادة ضبط طريقة الدفع (Reopen)</span>
@@ -639,7 +824,8 @@ function StudentDetailContent() {
                       </td>
                     )}
                   </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -752,6 +938,7 @@ function StudentDetailContent() {
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
                 <th className="py-3 px-2 sm:px-4">الشهر</th>
+                <th className="py-3 px-2 sm:px-4">المادة</th>
                 <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">النوع</th>
                 <th className="py-3 px-2 sm:px-4">المبلغ</th>
                 <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">المصدر</th>
@@ -762,7 +949,7 @@ function StudentDetailContent() {
             <tbody className="divide-y divide-gray-100">
               {activeCharges.length === 0 ? (
                 <tr>
-                  <td colSpan={canManageFinancial ? 6 : 5} className="py-8 text-center text-gray-400">
+                  <td colSpan={canManageFinancial ? 7 : 6} className="py-8 text-center text-gray-400">
                     لا توجد رسوم نشطة لهذا الطالب
                   </td>
                 </tr>
@@ -774,6 +961,9 @@ function StudentDetailContent() {
                       <span className="block sm:hidden text-[10px] font-sans font-medium text-gray-500">
                         {charge.type === 'SUBSCRIPTION' ? 'اشتراك' : 'حصة'}
                       </span>
+                    </td>
+                    <td className="py-3 px-2 sm:px-4 text-xs font-bold text-gray-800">
+                      {charge.subjectName || charge.subject?.name || '-'}
                     </td>
                     <td className="py-3 px-2 sm:px-4 hidden sm:table-cell">
                       {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
@@ -829,7 +1019,8 @@ function StudentDetailContent() {
               {voidedCharges.map((charge) => (
                 <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
                   <span className="font-semibold text-gray-600">
-                    {charge.month} · {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
+                    {charge.month} · {charge.subjectName || charge.subject?.name || '-'} ·{' '}
+                    {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
                   </span>
                   <span className="font-mono font-bold text-gray-500">{formatEGP(charge.amount)}</span>
                   <span className="rounded-full bg-gray-200 px-2 py-1 font-bold text-gray-600">ملغي</span>
@@ -857,6 +1048,7 @@ function StudentDetailContent() {
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
                 <th className="py-3 px-2 sm:px-4">تاريخ الاستلام</th>
+                <th className="py-3 px-2 sm:px-4">المادة</th>
                 <th className="py-3 px-2 sm:px-4">إجمالي الدفعة</th>
                 <th className="py-3 px-2 sm:px-4 hidden lg:table-cell">المسؤول عن التسجيل</th>
                 <th className="py-3 px-2 sm:px-4 hidden sm:table-cell">الرسوم المسددة</th>
@@ -867,7 +1059,7 @@ function StudentDetailContent() {
             <tbody className="divide-y divide-gray-100">
               {activePaymentGroups.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 6 : 5} className="py-8 text-center text-gray-400">
+                  <td colSpan={isAdmin ? 7 : 6} className="py-8 text-center text-gray-400">
                     لا توجد مدفوعات مؤكدة
                   </td>
                 </tr>
@@ -876,6 +1068,9 @@ function StudentDetailContent() {
                   <tr key={group.id} className="hover:bg-gray-50/50">
                     <td className="py-3 px-2 sm:px-4 font-semibold text-gray-700 whitespace-nowrap">
                       {group.receivedOn}
+                    </td>
+                    <td className="py-3 px-2 sm:px-4 text-xs font-bold text-gray-800">
+                      {group.subject?.name || '-'}
                     </td>
                     <td className="py-3 px-2 sm:px-4 font-bold text-emerald-600 font-mono whitespace-nowrap">
                       {formatEGP(group.totalAmount)}
@@ -921,7 +1116,10 @@ function StudentDetailContent() {
                 className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-100 p-3"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-gray-500">{group.receivedOn}</p>
+                  <p className="text-xs font-semibold text-gray-500">
+                    {group.receivedOn}
+                    {group.subject?.name ? ` · ${group.subject.name}` : ''}
+                  </p>
                   <p className="mt-1 break-words font-bold text-emerald-700">
                     {formatEGP(group.totalAmount)}
                   </p>
@@ -951,7 +1149,10 @@ function StudentDetailContent() {
                   key={group.id}
                   className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                 >
-                  <span className="text-gray-600">{group.receivedOn}</span>
+                  <span className="text-gray-600">
+                    {group.receivedOn}
+                    {group.subject?.name ? ` · ${group.subject.name}` : ''}
+                  </span>
                   <span className="font-bold text-gray-500">{formatEGP(group.totalAmount)}</span>
                   <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-bold text-gray-600">
                     ملغاة
@@ -1089,29 +1290,41 @@ function StudentDetailContent() {
 
       {/* Reopen Month Confirmation Modal (SRS v2.0 - Admin Only) */}
       <ConfirmModal
-        isOpen={!!reopenMonth}
-        title={`إعادة ضبط طريقة الدفع لشهر (${reopenMonth})`}
-        message="وفقاً لـ (SRS v2.0 / PERM-11)، سيؤدي هذا الإجراء إلى فتح الشهر مجدداً وإلغاء الرسوم غير المسددة أو المعفاة المرتبطة به. إذا كانت هناك رسوم مسددة، يجب إلغاء دفعة السداد أولاً."
+        isOpen={!!reopenBilling}
+        title={`إعادة ضبط طريقة الدفع لمادة (${reopenBilling?.subjectName ?? ''}) لشهر (${reopenBilling?.month ?? ''})`}
+        message="وفقاً لـ (SRS v2.0 / PERM-11)، سيؤدي هذا الإجراء إلى فتح الشهر مجدداً لهذه المادة فقط وإلغاء رسومها غير المسددة أو المعفاة. إذا كانت هناك رسوم مسددة، يجب إلغاء دفعة السداد أولاً."
         confirmText="تأكيد إعادة الضبط"
         isDanger={false}
         isLoading={isReopening}
         onConfirm={handleReopenMonth}
-        onCancel={() => setReopenMonth(null)}
+        onCancel={() => setReopenBilling(null)}
       />
 
       <ConfirmModal
         isOpen={!!billingMethodChange}
-        title="تغيير طريقة المحاسبة لهذا الشهر"
+        title={`تغيير طريقة المحاسبة لمادة (${billingMethodChange?.subjectName ?? ''})`}
         message={
           billingMethodChange?.method === 'SUBSCRIPTION'
-            ? 'سيتم اعتماد الاشتراك الشهري برسوم مستحقة دون تحصيل الآن، وإلغاء رسوم الحصص لهذا الشهر وحذف دفعاتها المسجلة فقط. هل تريد المتابعة؟'
-            : 'سيتم اعتماد نظام الحصة وإلغاء الاشتراك الشهري غير المسدد لهذا الشهر، وإنشاء رسوم مستحقة للحصص التي لا تحمل رسوماً فعالة. هل تريد المتابعة؟'
+            ? 'سيتم اعتماد الاشتراك الشهري لهذه المادة برسوم مستحقة دون تحصيل الآن، وإلغاء رسوم الحصص لها هذا الشهر وحذف دفعاتها المسجلة فقط. هل تريد المتابعة؟'
+            : 'سيتم اعتماد نظام الحصة لهذه المادة وإلغاء الاشتراك الشهري غير المسدد لها هذا الشهر، وإنشاء رسوم مستحقة للحصص التي لا تحمل رسوماً فعالة. هل تريد المتابعة؟'
         }
         confirmText="تأكيد التغيير"
         isDanger={billingMethodChange?.method === 'SUBSCRIPTION'}
         isLoading={isChangingBillingMethod}
         onConfirm={handleChangeBillingMethod}
         onCancel={() => setBillingMethodChange(null)}
+      />
+
+      {/* Remove subject enrollment (current month) */}
+      <ConfirmModal
+        isOpen={!!removeSubject}
+        title={`إلغاء تسجيل مادة (${removeSubject?.name ?? ''})`}
+        message="سيتم إلغاء تسجيل هذه المادة من الشهر الحالي فقط مع الاحتفاظ بسجلها التاريخي. سيتم إلغاء الرسوم غير المسددة أو المعفاة لهذه المادة في الشهر الحالي. لا يمكن الإلغاء إذا كانت هناك دفعة مسددة."
+        confirmText="تأكيد إلغاء التسجيل"
+        isDanger={true}
+        isLoading={isRemovingSubject}
+        onConfirm={handleRemoveSubject}
+        onCancel={() => setRemoveSubject(null)}
       />
 
       {/* Soft-delete confirmation */}

@@ -1,14 +1,23 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
+import { getArabicErrorMessage } from '@/lib/errors';
+import { formatNumber } from '@/lib/format';
 import {
+  BillingMethod,
+  DailyAttendancePaymentMethodFilter,
+  DailyAttendanceReport,
+  DailyAttendanceReportRow,
+  DailyAttendanceStatusFilter,
   Level,
+  PaginatedResult,
   Student,
   StudentAttendanceReport,
   StudentAttendanceReportItem,
+  Subject,
 } from '@/lib/types';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
@@ -16,22 +25,26 @@ import {
   CalendarCheck,
   Calendar,
   Layers,
+  BookOpen,
   Download,
   Users,
   CheckCircle,
   HelpCircle,
   Search,
-  UserCheck,
-  Hash,
   XCircle,
   User,
+  CreditCard,
+  Filter,
+  RotateCcw,
 } from 'lucide-react';
 
-interface AttendanceReportData {
-  lesson: any;
-  lessonNumber?: number;
-  attendances: any[];
-  informationalAbsentList: { id: string; studentNumber: number; fullName: string }[];
+function getCurrentCairoDate() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 function getCurrentCairoMonth() {
@@ -42,6 +55,16 @@ function getCurrentCairoMonth() {
   }).format(new Date());
 }
 
+function getPaymentMethodLabel(method: BillingMethod | null | undefined) {
+  if (method === 'SUBSCRIPTION') return 'شهري';
+  if (method === 'PER_LESSON') return 'حصة';
+  return 'غير محدد';
+}
+
+function getAttendanceStatusLabel(status: DailyAttendanceReportRow['status']) {
+  return status === 'PRESENT' ? 'حاضر' : 'لم يُسجل حضوره';
+}
+
 function AttendanceReportContent() {
   useProtected();
   const searchParams = useSearchParams();
@@ -50,19 +73,18 @@ function AttendanceReportContent() {
   // Report view modes: 'lesson' (Daily Lesson Attendance) vs 'student' (Student Cumulative Attendance Report)
   const [viewMode, setViewMode] = useState<'lesson' | 'student'>(initialStudentId ? 'student' : 'lesson');
 
-  // Lesson view filters
-  const [date, setDate] = useState('');
-  useEffect(() => {
-    setDate(new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Africa/Cairo',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date()));
-  }, []);
+  // Lesson view filters & pagination
+  const [date, setDate] = useState(getCurrentCairoDate);
+  const [subjectId, setSubjectId] = useState('');
   const [levelId, setLevelId] = useState('');
   const [levels, setLevels] = useState<Level[]>([]);
-  const [lessonReportData, setLessonReportData] = useState<AttendanceReportData | null>(null);
+  const [statusFilter, setStatusFilter] = useState<DailyAttendanceStatusFilter>('ALL');
+  const [paymentMethodFilter, setPaymentMethodFilter] =
+    useState<DailyAttendancePaymentMethodFilter>('ALL');
+  const [lessonPage, setLessonPage] = useState(1);
+  const [lessonPageSize, setLessonPageSize] = useState(20);
+  const [lessonReportData, setLessonReportData] = useState<DailyAttendanceReport | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Student view search & report
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
@@ -77,40 +99,116 @@ function AttendanceReportContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load levels
+  // Load levels and derive subjects
   useEffect(() => {
     async function loadLevels() {
       try {
         const data = await api.get<Level[]>('/subjects/levels');
-        setLevels(data || []);
-        if (data && data.length > 0) setLevelId(data[0].id);
-      } catch {
-        setError('تعذر تحميل بيانات المستويات');
+        const levelList = data || [];
+        setLevels(levelList);
+        const firstLevel =
+          levelList.find((lvl) =>
+            (lvl.subjects || []).some((subject) => subject.isOffered && subject.isActive)
+          ) ?? levelList[0];
+        const firstOffer = (firstLevel?.subjects || []).find(
+          (subject) => subject.isOffered && subject.isActive
+        );
+        setSubjectId(firstOffer?.id || firstLevel?.subjectId || '');
+        setLevelId(firstLevel?.id || '');
+      } catch (err) {
+        setError(getArabicErrorMessage(err, 'تعذر تحميل بيانات المستويات'));
       }
     }
     loadLevels();
   }, []);
 
-  // Fetch lesson report
-  const fetchLessonReport = useCallback(async () => {
-    if (!levelId || !date || viewMode !== 'lesson') return;
-    try {
-      setIsLoading(true);
-      setError(null);
-      const res = await api.get<AttendanceReportData>(
-        `/reports/attendance?levelId=${levelId}&date=${date}`
+  const subjects = useMemo(() => {
+    const map = new Map<string, Subject>();
+    for (const lvl of levels) {
+      const offers = (lvl.subjects || []).filter(
+        (subject) => subject.isOffered && subject.isActive
       );
-      setLessonReportData(res);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل تقرير الحضور');
-    } finally {
-      setIsLoading(false);
+      if (offers.length > 0) {
+        for (const offer of offers) {
+          if (!map.has(offer.id)) {
+            map.set(offer.id, {
+              id: offer.id,
+              name: offer.name,
+              isActive: offer.isActive,
+            } as Subject);
+          }
+        }
+      } else if (lvl.subject && !map.has(lvl.subject.id)) {
+        map.set(lvl.subject.id, lvl.subject);
+      }
     }
-  }, [levelId, date, viewMode]);
+    return Array.from(map.values());
+  }, [levels]);
 
+  const levelOffersSubject = useCallback(
+    (level: Level, sid: string) =>
+      (level.subjects || []).some(
+        (subject) => subject.id === sid && subject.isOffered && subject.isActive
+      ) || level.subjectId === sid,
+    []
+  );
+
+  const availableLevels = useMemo(
+    () => (subjectId ? levels.filter((lvl) => levelOffersSubject(lvl, subjectId)) : levels),
+    [levels, subjectId, levelOffersSubject]
+  );
+
+  // Fetch daily lesson report with backend filters & pagination
   useEffect(() => {
-    fetchLessonReport();
-  }, [fetchLessonReport]);
+    if (!levelId || !date || viewMode !== 'lesson') return;
+    let cancelled = false;
+
+    Promise.resolve().then(async () => {
+      if (cancelled) return;
+      try {
+        setIsLoading(true);
+        setError(null);
+        const params = new URLSearchParams({
+          levelId,
+          date,
+          status: statusFilter,
+          paymentMethod: paymentMethodFilter,
+          page: lessonPage.toString(),
+          pageSize: lessonPageSize.toString(),
+        });
+        if (subjectId) {
+          params.set('subjectId', subjectId);
+        }
+        const res = await api.get<DailyAttendanceReport>(
+          `/reports/attendance?${params.toString()}`
+        );
+        if (!cancelled) {
+          setLessonReportData(res);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(getArabicErrorMessage(err, 'تعذر تحميل تقرير الحضور'));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    levelId,
+    subjectId,
+    date,
+    viewMode,
+    statusFilter,
+    paymentMethodFilter,
+    lessonPage,
+    lessonPageSize,
+  ]);
 
   // Load student report
   const fetchStudentReport = useCallback(async (
@@ -129,8 +227,8 @@ function AttendanceReportContent() {
         `/attendance/student/${stuId}?${params.toString()}`
       );
       setStudentReport(rep);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل تقرير حضور الطالب');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تحميل تقرير حضور الطالب'));
     } finally {
       setIsLoading(false);
     }
@@ -138,32 +236,38 @@ function AttendanceReportContent() {
 
   // Check URL studentId
   useEffect(() => {
-    if (initialStudentId) {
-      setViewMode('student');
+    if (!initialStudentId) return;
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (cancelled) return;
       api.get<Student>(`/students/${initialStudentId}`).then((stu) => {
-        setSelectedStudent(stu);
+        if (!cancelled) setSelectedStudent(stu);
       }).catch(() => {});
-      fetchStudentReport(initialStudentId, {
+      void fetchStudentReport(initialStudentId, {
         month: getCurrentCairoMonth(),
         page: 1,
         pageSize: 20,
       });
-    }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [initialStudentId, fetchStudentReport]);
 
   // Search students for student report view
   useEffect(() => {
     if (!studentSearchQuery.trim()) {
-      setStudentSearchResults([]);
       return;
     }
     const timer = setTimeout(async () => {
       try {
         setIsSearchingStudent(true);
-        const res = await api.get<any>(
+        const res = await api.get<PaginatedResult<Student> | Student[]>(
           `/students?q=${encodeURIComponent(studentSearchQuery.trim())}&limit=8`
         );
-        const list = res.data || (Array.isArray(res) ? res : []);
+        const list = Array.isArray(res) ? res : (res.data || []);
         setStudentSearchResults(list);
       } catch {
         setStudentSearchResults([]);
@@ -188,32 +292,58 @@ function AttendanceReportContent() {
   };
 
   // Export CSV
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
     if (viewMode === 'lesson') {
-      if (!lessonReportData) return;
-      const headers = [
-        'رقم الطالب',
-        'اسم الطالب',
-        'حالة الحضور',
-        'المسؤول عن التسجيل',
-      ];
-      const presentRows = lessonReportData.attendances.map((a) => [
-        a.student?.studentNumber,
-        a.student?.fullName,
-        'حاضر',
-        a.recordedBy?.name || a.user?.name || '-',
-      ]);
-      const absentRows = lessonReportData.informationalAbsentList.map((a) => [
-        a.studentNumber,
-        a.fullName,
-        'لم يُسجل حضوره (استرشادي)',
-        '-',
-      ]);
-      downloadCSV(
-        `تقرير_حضور_درس_${date}`,
-        headers,
-        [...presentRows, ...absentRows]
-      );
+      if (!lessonReportData || !levelId || !date) return;
+      try {
+        setIsExporting(true);
+        const headers = [
+          'رقم الطالب',
+          'اسم الطالب',
+          'حالة الحضور',
+          'طريقة الدفع',
+          'المسؤول عن التسجيل',
+        ];
+
+        let allRows: DailyAttendanceReportRow[] = lessonReportData.rows || [];
+        const totalItems = lessonReportData.total ?? allRows.length;
+        if (totalItems > allRows.length) {
+          const collected: DailyAttendanceReportRow[] = [];
+          const exportPageSize = 100;
+          const exportPages = Math.ceil(totalItems / exportPageSize);
+          for (let p = 1; p <= exportPages; p++) {
+            const params = new URLSearchParams({
+              levelId,
+              date,
+              status: statusFilter,
+              paymentMethod: paymentMethodFilter,
+              page: p.toString(),
+              pageSize: exportPageSize.toString(),
+            });
+            if (subjectId) {
+              params.set('subjectId', subjectId);
+            }
+            const res = await api.get<DailyAttendanceReport>(
+              `/reports/attendance?${params.toString()}`
+            );
+            collected.push(...(res.rows || []));
+          }
+          allRows = collected;
+        }
+
+        const rows = allRows.map((row) => [
+          row.studentNumber,
+          row.fullName,
+          getAttendanceStatusLabel(row.status),
+          getPaymentMethodLabel(row.paymentMethod),
+          row.recordedBy?.name || '-',
+        ]);
+        downloadCSV(`تقرير_حضور_درس_${date}`, headers, rows);
+      } catch (err) {
+        setError(getArabicErrorMessage(err, 'تعذر تصدير ملف CSV'));
+      } finally {
+        setIsExporting(false);
+      }
     } else {
       if (!studentReport) return;
       const headers = [
@@ -236,8 +366,20 @@ function AttendanceReportContent() {
     }
   };
 
-  const presentCount = lessonReportData?.attendances?.length || 0;
-  const unrecordedCount = lessonReportData?.informationalAbsentList?.length || 0;
+  const lessonSummary = lessonReportData?.summary ?? {
+    totalStudents: 0,
+    presentCount: 0,
+    absentCount: 0,
+    subscriptionCount: 0,
+    perLessonCount: 0,
+    unconfirmedCount: 0,
+    filteredTotal: 0,
+  };
+  const lessonRows = lessonReportData?.rows ?? lessonReportData?.data ?? [];
+  const lessonTotal = lessonReportData?.total ?? lessonRows.length;
+  const lessonTotalPages = lessonReportData?.totalPages ?? 1;
+  const hasActiveLessonFilters =
+    statusFilter !== 'ALL' || paymentMethodFilter !== 'ALL';
   const studentAttendanceRecords: StudentAttendanceReportItem[] =
     studentReport?.records ?? studentReport?.lessons ?? [];
   const monthlyStudentAttendanceRecords = studentAttendanceRecords;
@@ -254,10 +396,10 @@ function AttendanceReportContent() {
     <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
       {/* Title & View Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-gray-900">تقرير الحضور والغياب</h1>
           <p className="text-sm text-gray-500 mt-1">
-            كشف حضور الدرس اليومي حسب المستوى، أو تقرير الحضور والغياب الشامل لطالب محدد (SRS v2.0)
+            كشف حضور الدرس اليومي حسب المادة والمستوى وطريقة الدفع، أو تقرير الحضور الشامل لطالب محدد
           </p>
         </div>
 
@@ -265,15 +407,16 @@ function AttendanceReportContent() {
           <button
             type="button"
             disabled={
-              viewMode === 'lesson'
-                ? !lessonReportData || (presentCount === 0 && unrecordedCount === 0)
-                : !studentReport || monthlyStudentAttendanceRecords.length === 0
+              isExporting ||
+              (viewMode === 'lesson'
+                ? !lessonReportData || lessonTotal === 0
+                : !studentReport || monthlyStudentAttendanceRecords.length === 0)
             }
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl shadow-md shadow-emerald-500/20 text-xs transition-all disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl shadow-md shadow-emerald-500/20 text-xs transition-all disabled:opacity-50 cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>تصدير CSV</span>
+            <span>{isExporting ? 'جاري التصدير...' : 'تصدير CSV'}</span>
           </button>
         </div>
       </div>
@@ -281,11 +424,11 @@ function AttendanceReportContent() {
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* View Switcher Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2">
         <button
           type="button"
           onClick={() => setViewMode('lesson')}
-          className={`px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
+          className={`min-h-11 px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
             viewMode === 'lesson'
               ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
               : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
@@ -298,7 +441,7 @@ function AttendanceReportContent() {
         <button
           type="button"
           onClick={() => setViewMode('student')}
-          className={`px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
+          className={`min-h-11 px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
             viewMode === 'student'
               ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
               : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
@@ -311,133 +454,270 @@ function AttendanceReportContent() {
 
       {viewMode === 'lesson' ? (
         /* Lesson Attendance View */
-        <div className="space-y-6">
-          {/* Date & Level Selectors */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-blue-600" />
-                <span>تاريخ الدرس:</span>
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-              />
+        <div className="min-w-0 space-y-6">
+          {/* Date, Subject/Level, Status & Payment Method Filters */}
+          <div className="min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+              <div className="min-w-0">
+                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-blue-600" />
+                  <span>تاريخ الدرس:</span>
+                </label>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    setLessonPage(1);
+                  }}
+                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-blue-600" />
+                  <span>المادة:</span>
+                </label>
+                <select
+                  value={subjectId}
+                  onChange={(e) => {
+                    const nextSubjectId = e.target.value;
+                    setSubjectId(nextSubjectId);
+                    const matchingLevels = nextSubjectId
+                      ? levels.filter((lvl) => levelOffersSubject(lvl, nextSubjectId))
+                      : levels;
+                    setLevelId(matchingLevels[0]?.id ?? '');
+                    setLessonPage(1);
+                  }}
+                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                >
+                  {subjects.length === 0 ? (
+                    <option value="">كل المواد</option>
+                  ) : (
+                    subjects.map((subj) => (
+                      <option key={subj.id} value={subj.id}>
+                        {subj.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-blue-600" />
+                  <span>المستوى الدراسي:</span>
+                </label>
+                <select
+                  value={levelId}
+                  onChange={(e) => {
+                    setLevelId(e.target.value);
+                    setLessonPage(1);
+                  }}
+                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                >
+                  {availableLevels.map((lvl) => (
+                    <option key={lvl.id} value={lvl.id}>
+                      {lvl.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-blue-600" />
-                <span>المستوى الدراسي:</span>
-              </label>
-              <select
-                value={levelId}
-                onChange={(e) => setLevelId(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-              >
-                {levels.map((lvl) => (
-                  <option key={lvl.id} value={lvl.id}>
-                    {lvl.subject?.name ? `${lvl.subject.name} - ` : ''}
-                    {lvl.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end pt-2 border-t border-gray-100">
+              <div className="min-w-0">
+                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
+                  <Filter className="w-4 h-4 text-blue-600" />
+                  <span>حالة الحضور:</span>
+                </label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as DailyAttendanceStatusFilter);
+                    setLessonPage(1);
+                  }}
+                  aria-label="تصفية حسب حالة الحضور"
+                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                >
+                  <option value="ALL">الكل</option>
+                  <option value="PRESENT">حاضر</option>
+                  <option value="ABSENT">لم يُسجل حضوره</option>
+                </select>
+              </div>
 
-            <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-between">
-              <div>
-                <span className="text-xs text-blue-800 font-bold">تسلسل الحصة:</span>
-                <div className="text-sm font-extrabold text-blue-900 mt-0.5">
-                  {lessonReportData?.lessonNumber
-                    ? `حصة رقم ${lessonReportData.lessonNumber}`
-                    : 'حصة جديدة'}
+              <div className="min-w-0">
+                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-blue-600" />
+                  <span>طريقة الدفع:</span>
+                </label>
+                <select
+                  value={paymentMethodFilter}
+                  onChange={(e) => {
+                    setPaymentMethodFilter(
+                      e.target.value as DailyAttendancePaymentMethodFilter
+                    );
+                    setLessonPage(1);
+                  }}
+                  aria-label="تصفية حسب طريقة الدفع"
+                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                >
+                  <option value="ALL">الكل</option>
+                  <option value="SUBSCRIPTION">شهري</option>
+                  <option value="PER_LESSON">حصة</option>
+                </select>
+              </div>
+
+              <div className="min-w-0 flex items-center justify-between gap-2 p-3 bg-blue-50 border border-blue-100 rounded-xl">
+                <div className="min-w-0">
+                  <span className="text-xs text-blue-800 font-bold">تسلسل الحصة:</span>
+                  <div className="text-sm font-extrabold text-blue-900 mt-0.5 truncate">
+                    {lessonReportData?.lessonNumber
+                      ? `حصة رقم ${formatNumber(lessonReportData.lessonNumber)}`
+                      : 'لا توجد حصة مسجلة'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {hasActiveLessonFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('ALL');
+                        setPaymentMethodFilter('ALL');
+                        setLessonPage(1);
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-200 hover:bg-blue-100/60 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>إعادة ضبط</span>
+                    </button>
+                  )}
+                  <span className="font-mono text-xs text-blue-600 font-bold bg-white px-2 py-1 rounded-md border border-blue-200">
+                    {date.slice(0, 7)}
+                  </span>
                 </div>
               </div>
-              <span className="font-mono text-xs text-blue-600 font-bold bg-white px-2 py-1 rounded-md border border-blue-200">
-                {date.slice(0, 7)}
-              </span>
             </div>
           </div>
 
           {/* KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
-              <div>
-                <span className="text-xs text-gray-500 font-medium">عدد الحضور الفعلي</span>
+            <div className="min-w-0 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs text-gray-500 font-medium block truncate">
+                  عدد الحضور الفعلي
+                </span>
                 <div className="mt-1 text-2xl font-black text-emerald-600 font-mono">
-                  {presentCount} <span className="text-xs text-gray-500 font-normal">طالب</span>
+                  {formatNumber(lessonSummary.presentCount)}{' '}
+                  <span className="text-xs text-gray-500 font-normal">طالب</span>
                 </div>
               </div>
-              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
+              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl shrink-0">
                 <CheckCircle className="w-6 h-6" />
               </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
-              <div>
-                <span className="text-xs text-gray-500 font-medium">
-                  طلاب مسجلون لم يُسجل حضورهم (استرشادي)
+            <div className="min-w-0 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs text-gray-500 font-medium block truncate">
+                  طلاب مسجلين ولم يتم حضورهم
                 </span>
                 <div className="mt-1 text-2xl font-black text-amber-600 font-mono">
-                  {unrecordedCount} <span className="text-xs text-gray-500 font-normal">طالب</span>
+                  {formatNumber(lessonSummary.absentCount)}{' '}
+                  <span className="text-xs text-gray-500 font-normal">طالب</span>
                 </div>
               </div>
-              <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl">
+              <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl shrink-0">
                 <HelpCircle className="w-6 h-6" />
               </div>
             </div>
           </div>
 
-          {/* Present Students Table */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100">
+          {/* Unified Daily Attendance Table & Mobile Cards */}
+          <div className="min-w-0 bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-emerald-600" />
-                <span>الطلاب الحاضرون ({presentCount})</span>
+                <Users className="w-4 h-4 text-blue-600" />
+                <span>كشف الطلاب ({formatNumber(lessonTotal)})</span>
               </h3>
+              <span className="text-xs text-gray-500 font-medium">
+                إجمالي المسجلين بالدرس: {formatNumber(lessonSummary.totalStudents)} طالب
+              </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-right text-sm">
                 <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                   <tr>
                     <th className="py-3 px-4">رقم الطالب</th>
                     <th className="py-3 px-4">اسم الطالب</th>
                     <th className="py-3 px-4">حالة الحضور</th>
+                    <th className="py-3 px-4">طريقة الدفع</th>
                     <th className="py-3 px-4">المسؤول عن التسجيل</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-gray-400">
+                      <td colSpan={5} className="py-8 text-center text-gray-400">
                         جاري تحميل التقرير...
                       </td>
                     </tr>
-                  ) : !lessonReportData || lessonReportData.attendances.length === 0 ? (
+                  ) : lessonRows.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-gray-400">
-                        لا يوجد حضور مسجل في هذا الدرس
+                      <td colSpan={5} className="py-8 text-center text-gray-400">
+                        {lessonReportData && !lessonReportData.lessonExists
+                          ? 'لا توجد حصة مسجلة لهذا المستوى في التاريخ المحدد'
+                          : 'لا توجد نتائج مطابقة للتصفية المحددة'}
                       </td>
                     </tr>
                   ) : (
-                    lessonReportData.attendances.map((att) => (
-                      <tr key={att.id} className="hover:bg-gray-50/50">
+                    lessonRows.map((row) => (
+                      <tr key={row.id} className="hover:bg-gray-50/50">
                         <td className="py-3 px-4 font-mono font-bold text-gray-600">
-                          #{att.student?.studentNumber}
+                          #{formatNumber(row.studentNumber)}
                         </td>
                         <td className="py-3 px-4 font-semibold text-gray-900">
-                          {att.student?.fullName}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{row.fullName}</span>
+                            {row.deletedAt && (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                                محذوف
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                            حاضر
-                          </span>
+                          {row.status === 'PRESENT' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              <span>حاضر</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                              <HelpCircle className="w-3.5 h-3.5" />
+                              <span>لم يُسجل حضوره</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          {row.paymentMethod === 'SUBSCRIPTION' ? (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                              شهري
+                            </span>
+                          ) : row.paymentMethod === 'PER_LESSON' ? (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+                              حصة
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
+                              غير محدد
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-xs text-gray-500">
-                          {att.recordedBy?.name || att.user?.name || '-'}
+                          {row.recordedBy?.name || '-'}
                         </td>
                       </tr>
                     ))
@@ -445,52 +725,119 @@ function AttendanceReportContent() {
                 </tbody>
               </table>
             </div>
-          </div>
 
-          {/* Absent / Unrecorded Students List */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-amber-600" />
-                <span>طلاب مسجلون لم يُسجل حضورهم بعد ({unrecordedCount})</span>
-              </h3>
+            <div className="md:hidden space-y-2.5 p-3">
+              {isLoading ? (
+                <p className="py-8 text-center text-sm text-gray-400">جاري تحميل التقرير...</p>
+              ) : lessonRows.length === 0 ? (
+                <p className="py-8 text-center text-sm text-gray-400">
+                  {lessonReportData && !lessonReportData.lessonExists
+                    ? 'لا توجد حصة مسجلة لهذا المستوى في التاريخ المحدد'
+                    : 'لا توجد نتائج مطابقة للتصفية المحددة'}
+                </p>
+              ) : (
+                lessonRows.map((row) => (
+                  <article
+                    key={row.id}
+                    className="min-w-0 rounded-xl border border-gray-200 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <span className="font-mono text-xs font-bold text-gray-500">
+                          #{formatNumber(row.studentNumber)}
+                        </span>
+                        <h4 className="font-bold text-sm text-gray-900 break-words">
+                          {row.fullName}
+                        </h4>
+                      </div>
+                      {row.status === 'PRESENT' ? (
+                        <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          حاضر
+                        </span>
+                      ) : (
+                        <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          لم يُسجل حضوره
+                        </span>
+                      )}
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-gray-100">
+                      <div className="min-w-0">
+                        <dt className="text-gray-500">طريقة الدفع</dt>
+                        <dd className="mt-1">
+                          {row.paymentMethod === 'SUBSCRIPTION' ? (
+                            <span className="font-bold text-indigo-700">شهري</span>
+                          ) : row.paymentMethod === 'PER_LESSON' ? (
+                            <span className="font-bold text-blue-700">حصة</span>
+                          ) : (
+                            <span className="font-semibold text-gray-500">غير محدد</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-gray-500">المسؤول عن التسجيل</dt>
+                        <dd className="mt-1 break-words font-semibold text-gray-700">
+                          {row.recordedBy?.name || '-'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </article>
+                ))
+              )}
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-sm">
-                <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
-                  <tr>
-                    <th className="py-3 px-4">رقم الطالب</th>
-                    <th className="py-3 px-4">اسم الطالب</th>
-                    <th className="py-3 px-4">الحالة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {!lessonReportData ||
-                  lessonReportData.informationalAbsentList.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-6 text-center text-gray-400 text-xs">
-                        لا يوجد طلاب غائبون
-                      </td>
-                    </tr>
-                  ) : (
-                    lessonReportData.informationalAbsentList.map((stu) => (
-                      <tr key={stu.id} className="hover:bg-gray-50/50">
-                        <td className="py-3 px-4 font-mono font-semibold text-gray-600">
-                          #{stu.studentNumber}
-                        </td>
-                        <td className="py-3 px-4 text-gray-800">{stu.fullName}</td>
-                        <td className="py-3 px-4">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                            لم يُسجل حضوره
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            {lessonTotal > 0 && (
+              <div className="flex flex-col gap-3 border-t border-gray-100 bg-gray-50/50 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-gray-500 sm:justify-start">
+                  <span>
+                    عرض {formatNumber((lessonPage - 1) * lessonPageSize + 1)} إلى{' '}
+                    {formatNumber(Math.min(lessonPage * lessonPageSize, lessonTotal))} من{' '}
+                    {formatNumber(lessonTotal)} طالب
+                  </span>
+                  <label className="flex items-center gap-2">
+                    <span>لكل صفحة:</span>
+                    <select
+                      value={lessonPageSize}
+                      onChange={(event) => {
+                        setLessonPageSize(Number(event.target.value));
+                        setLessonPage(1);
+                      }}
+                      className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
+                    >
+                      <option value={10}>10</option>
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </label>
+                </div>
+
+                {lessonTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={lessonPage <= 1 || isLoading}
+                      onClick={() => setLessonPage((prev) => Math.max(1, prev - 1))}
+                      className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      السابق
+                    </button>
+                    <span className="px-1 text-xs font-bold text-gray-700 font-mono">
+                      {formatNumber(lessonPage)} / {formatNumber(lessonTotalPages)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={lessonPage >= lessonTotalPages || isLoading}
+                      onClick={() =>
+                        setLessonPage((prev) => Math.min(lessonTotalPages, prev + 1))
+                      }
+                      className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      التالي
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -506,7 +853,13 @@ function AttendanceReportContent() {
               <input
                 type="text"
                 value={studentSearchQuery}
-                onChange={(e) => setStudentSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStudentSearchQuery(val);
+                  if (!val.trim()) {
+                    setStudentSearchResults([]);
+                  }
+                }}
                 placeholder="ابحث باسم الطالب أو رقمه..."
                 className="w-full pr-12 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 transition-all font-medium"
               />

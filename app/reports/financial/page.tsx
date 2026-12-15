@@ -34,7 +34,13 @@ export default function FinancialSummaryPage() {
   const [month, setMonth] = useState('');
 
   useEffect(() => {
-    setMonth(new Date().toISOString().slice(0, 7));
+    setMonth(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Africa/Cairo',
+        year: 'numeric',
+        month: '2-digit',
+      }).format(new Date())
+    );
   }, []);
   const [summaryList, setSummaryList] = useState<SummaryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -168,7 +174,7 @@ export default function FinancialSummaryPage() {
           ) : (
             summaryList.map((item) => (
               <article
-                key={item.levelId}
+                key={`${item.levelId}-${item.subjectId}`}
                 className="min-w-0 space-y-3 rounded-xl border border-gray-200 p-3"
               >
                 <div className="min-w-0">
@@ -240,7 +246,7 @@ export default function FinancialSummaryPage() {
                 </tr>
               ) : (
                 summaryList.map((item) => (
-                  <tr key={item.levelId} className="hover:bg-gray-50/50">
+                  <tr key={`${item.levelId}-${item.subjectId}`} className="hover:bg-gray-50/50">
                     <td className="py-3.5 px-4 font-bold text-gray-800">
                       {item.subjectName}
                     </td>
