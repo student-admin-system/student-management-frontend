@@ -56,6 +56,7 @@ export default function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newOwnPassword, setNewOwnPassword] = useState('');
   const [isChangingOwnPassword, setIsChangingOwnPassword] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
   // Notifications
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +86,52 @@ export default function SettingsPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const renderUserActions = (u: User) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setEditNameTargetUser(u);
+          setEditNameVal(u.name);
+        }}
+        className="inline-flex min-h-9 items-center gap-1 text-xs text-blue-700 hover:text-blue-900 font-bold px-2 py-1 bg-blue-50 rounded-lg hover:bg-blue-100"
+        title="تعديل الاسم"
+      >
+        <Pencil className="w-3.5 h-3.5" />
+        <span>تعديل الاسم</span>
+      </button>
+      {u.role !== 'ADMIN' && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setResetTargetUser(u);
+              setResetPasswordVal('');
+            }}
+            className="inline-flex min-h-9 items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-bold px-2 py-1 bg-amber-50 rounded-lg hover:bg-amber-100"
+            title="إعادة تعيين كلمة المرور"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>كلمة المرور</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setToggleTargetUser(u)}
+            className={`inline-flex min-h-9 items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${
+              u.isActive
+                ? 'text-red-700 hover:text-red-900 bg-red-50 hover:bg-red-100'
+                : 'text-green-700 hover:text-green-900 bg-green-50 hover:bg-green-100'
+            }`}
+            title={u.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>{u.isActive ? 'تعطيل' : 'تفعيل'}</span>
+          </button>
+        </>
+      )}
+    </div>
+  );
 
   // Save Business Name (FR-ACA-03)
   const handleSaveBusinessName = async (e: React.FormEvent) => {
@@ -221,6 +268,7 @@ export default function SettingsPage() {
       setSuccess('تم تغيير كلمة المرور الخاصة بك بنجاح');
       setCurrentPassword('');
       setNewOwnPassword('');
+      setIsChangePasswordOpen(false);
     } catch (err: any) {
       setError(err?.message || 'تعذر تغيير كلمة المرور');
     } finally {
@@ -286,6 +334,16 @@ export default function SettingsPage() {
             <h2 className="text-base font-bold text-gray-900">تغيير كلمة المرور الخاصة بك</h2>
           </div>
 
+          {!isChangePasswordOpen ? (
+            <button
+              type="button"
+              onClick={() => setIsChangePasswordOpen(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800 hover:bg-amber-100"
+            >
+              <Lock className="h-4 w-4" />
+              تغيير كلمة المرور
+            </button>
+          ) : (
           <form onSubmit={handleChangeOwnPassword} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -322,8 +380,16 @@ export default function SettingsPage() {
               >
                 {isChangingOwnPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}
               </button>
+              <button
+                type="button"
+                onClick={() => setIsChangePasswordOpen(false)}
+                className="mt-2 w-full rounded-xl border border-gray-200 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+              >
+                إلغاء
+              </button>
             </div>
           </form>
+          )}
         </div>
       </div>
 
@@ -355,7 +421,35 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="md:hidden p-3 space-y-3">
+          {isLoadingUsers ? (
+            <p className="py-8 text-center text-sm text-gray-400">جاري تحميل المستخدمين...</p>
+          ) : users.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-400">لا يوجد مستخدمون مسجلون</p>
+          ) : (
+            users.map((u) => (
+              <article key={u.id} className="min-w-0 space-y-3 rounded-xl border border-gray-200 p-3">
+                <div className="min-w-0">
+                  <h3 className="break-words text-sm font-bold text-gray-900">{u.name}</h3>
+                  <p className="mt-1 break-all font-mono text-xs text-gray-600">{u.username}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <span className="rounded-full bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700">
+                      {u.role === 'ADMIN' ? 'مدير النظام' : 'مساعد'}
+                    </span>
+                    <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${
+                      u.isActive ? 'bg-green-100 text-green-700' : 'bg-rose-100 text-rose-700'
+                    }`}>
+                      {u.isActive ? 'نشط' : 'معطل'}
+                    </span>
+                  </div>
+                </div>
+                {renderUserActions(u)}
+              </article>
+            ))
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
@@ -409,51 +503,7 @@ export default function SettingsPage() {
                       )}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditNameTargetUser(u);
-                            setEditNameVal(u.name);
-                          }}
-                          className="inline-flex items-center gap-1 text-xs text-blue-700 hover:text-blue-900 font-bold px-2 py-1 bg-blue-50 rounded-lg hover:bg-blue-100"
-                          title="تعديل الاسم"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>تعديل الاسم</span>
-                        </button>
-
-                        {u.role !== 'ADMIN' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetTargetUser(u);
-                                setResetPasswordVal('');
-                              }}
-                              className="inline-flex items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-bold px-2 py-1 bg-amber-50 rounded-lg hover:bg-amber-100"
-                              title="إعادة تعيين كلمة المرور"
-                            >
-                              <KeyRound className="w-3.5 h-3.5" />
-                              <span>كلمة المرور</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setToggleTargetUser(u)}
-                              className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${
-                                u.isActive
-                                  ? 'text-red-700 hover:text-red-900 bg-red-50 hover:bg-red-100'
-                                  : 'text-green-700 hover:text-green-900 bg-green-50 hover:bg-green-100'
-                              }`}
-                              title={u.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}
-                            >
-                              <Power className="w-3.5 h-3.5" />
-                              <span>{u.isActive ? 'تعطيل' : 'تفعيل'}</span>
-                            </button>
-                          </>
-                        )}
-                      </div>
+                      <div className="flex justify-center">{renderUserActions(u)}</div>
                     </td>
                   </tr>
                 ))

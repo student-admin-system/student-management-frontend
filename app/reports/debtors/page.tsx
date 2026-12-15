@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { Subject, Level, PaginatedResult } from '@/lib/types';
@@ -34,16 +35,17 @@ interface DebtorItem {
   unpaidCharges: Array<{ id: string; billedMonth: string; amount: string }>;
 }
 
-export default function DebtorsReportPage() {
+function DebtorsReportContent() {
   useProtected();
+  const searchParams = useSearchParams();
 
   const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [selectedSubjectId, setSelectedSubjectId] = useState('');
-  const [selectedLevelId, setSelectedLevelId] = useState('');
+  const [selectedSubjectId, setSelectedSubjectId] = useState(searchParams.get('subjectId') || '');
+  const [selectedLevelId, setSelectedLevelId] = useState(searchParams.get('levelId') || '');
 
   const [debtors, setDebtors] = useState<DebtorItem[]>([]);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const pageSize = 20;
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [totalOutstanding, setTotalOutstanding] = useState(0);
@@ -93,10 +95,16 @@ export default function DebtorsReportPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedSubjectId, selectedLevelId, page, pageSize]);
+  }, [selectedSubjectId, selectedLevelId, page]);
 
   useEffect(() => {
-    fetchDebtors();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchDebtors();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchDebtors]);
 
   const handleWaiveCharge = async () => {
@@ -113,6 +121,7 @@ export default function DebtorsReportPage() {
       } else {
         setPage(1);
       }
+
     } catch (err) {
       setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
     } finally {
@@ -421,22 +430,7 @@ export default function DebtorsReportPage() {
                 عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من أصل{' '}
                 <strong className="text-gray-900">{total}</strong> طالب
               </span>
-              <label className="flex items-center gap-2">
-                <span>لكل صفحة:</span>
-                <select
-                  value={pageSize}
-                  onChange={(event) => {
-                    setPageSize(Number(event.target.value));
-                    setPage(1);
-                  }}
-                  className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </label>
+              <span>20 طالباً لكل صفحة</span>
             </div>
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-2">
@@ -480,5 +474,13 @@ export default function DebtorsReportPage() {
         onCancel={() => setWaiveTarget(null)}
       />
     </div>
+  );
+}
+
+export default function DebtorsReportPage() {
+  return (
+    <Suspense fallback={<div className="py-16 text-center text-sm text-gray-400">جاري تحميل التقرير...</div>}>
+      <DebtorsReportContent />
+    </Suspense>
   );
 }

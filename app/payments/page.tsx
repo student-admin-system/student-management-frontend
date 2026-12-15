@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
@@ -53,6 +53,8 @@ function PaymentsContent() {
   }, []);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [paymentConfirmation, setPaymentConfirmation] = useState<'settlement' | 'subscription' | null>(null);
+  const paymentInFlight = useRef(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(!!initialStudentId);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -261,28 +263,7 @@ function PaymentsContent() {
       return;
     }
 
-    try {
-      setIsSubmitting(true);
-      setError(null);
-      setSuccess(null);
-
-      await api.post('/payments', {
-        studentId: selectedStudent.id,
-        chargeIds: Array.from(selectedChargeIds),
-        receivedOn,
-      });
-
-      setSuccess(`تم تسجيل دفعة بقيمة ${formatEGP(selectedTotal)} بنجاح`);
-      setSelectedStudent(null);
-      setUnpaidCharges([]);
-      setSelectedChargeIds(new Set());
-      setSearchQuery('');
-      setSearchResults([]);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تسجيل الدفعة');
-    } finally {
-      setIsSubmitting(false);
-    }
+    setPaymentConfirmation('settlement');
   };
 
   // Record Standalone Subscription Payment (SRS v2.0 - POST /api/payments/subscription)
@@ -309,38 +290,55 @@ function PaymentsContent() {
 
     if (isPerLessonBlocked) {
       setError(
-        `طريقة المحاسبة لهذا الطالب مسجلة ومقفلة بنظام (الحصة الواحدة) لشهر (${subMonth}). لا يمكن تسجيل اشتراك شهري لهذا الشهر، ويمكن للمدير فقط إعادة ضبط طريقة الدفع للشهر من صفحة ملف الطالب أولاً.`
+        `طريقة المحاسبة لهذا الطالب معتمدة بنظام الحصة الواحدة لشهر (${subMonth}). لا يمكن تسجيل اشتراك شهري لهذا الشهر؛ يمكن للمدير تغيير طريقة المحاسبة من ملف الطالب إذا كان ذلك مناسباً.`
       );
       return;
     }
 
+    setPaymentConfirmation('subscription');
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!selectedStudent || !paymentConfirmation || paymentInFlight.current) return;
+    paymentInFlight.current = true;
     try {
       setIsSubmitting(true);
       setError(null);
       setSuccess(null);
 
-      const res = await api.post<any>('/payments/subscription', {
-        studentId: selectedStudent.id,
-        subjectId: subscriptionSubjectId,
-        month: subMonth,
-        receivedOn,
-      });
+      if (paymentConfirmation === 'settlement') {
+        await api.post('/payments', {
+          studentId: selectedStudent.id,
+          chargeIds: Array.from(selectedChargeIds),
+          receivedOn,
+        });
+        setSuccess(`تم تسجيل دفعة بقيمة ${formatEGP(selectedTotal)} بنجاح`);
+      } else {
+        const res = await api.post<any>('/payments/subscription', {
+          studentId: selectedStudent.id,
+          subjectId: subscriptionSubjectId,
+          month: subMonth,
+          receivedOn,
+        });
+        const amount = res.charge?.amount || subFee?.subscriptionFee || '';
+        setSuccess(
+          `تم سداد وتفعيل الاشتراك الشهري لمادة (${
+            subscriptionSubjects.find((subject) => subject.subjectId === subscriptionSubjectId)?.name || ''
+          }) لشهر (${subMonth}) بنجاح بقيمة ${formatEGP(amount)}`
+        );
+        setSubFee(null);
+      }
 
-      const amount = res.charge?.amount || subFee?.subscriptionFee || '';
-      setSuccess(
-        `تم سداد وتفعيل الاشتراك الشهري لمادة (${
-          subscriptionSubjects.find((s) => s.subjectId === subscriptionSubjectId)?.name || ''
-        }) لشهر (${subMonth}) بنجاح بقيمة ${formatEGP(amount)}`
-      );
+      setPaymentConfirmation(null);
       setSelectedStudent(null);
       setUnpaidCharges([]);
       setSelectedChargeIds(new Set());
       setSearchQuery('');
       setSearchResults([]);
-      setSubFee(null);
-    } catch (err) {
-      setError(getArabicErrorMessage(err, 'تعذر تسجيل سداد الاشتراك الشهري'));
+    } catch (err: any) {
+      setError(getArabicErrorMessage(err, 'تعذر تسجيل الدفعة'));
     } finally {
+      paymentInFlight.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1041,6 +1039,21 @@ function PaymentsContent() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!paymentConfirmation}
+        title={paymentConfirmation === 'subscription' ? 'تأكيد سداد الاشتراك الشهري' : 'تأكيد سداد الرسوم'}
+        message={
+          paymentConfirmation === 'subscription'
+            ? `تأكيد سداد اشتراك (${subscriptionSubjects.find((subject) => subject.subjectId === subscriptionSubjectId)?.name || 'المادة'}) لشهر (${subMonth}) بمبلغ ${formatEGP(subFee?.subscriptionFee)} بتاريخ ${receivedOn}؟`
+            : `تأكيد سداد ${selectedChargeIds.size} رسم/رسوم للطالب (${selectedStudent?.fullName || ''}) بإجمالي ${formatEGP(selectedTotal)} بتاريخ ${receivedOn}؟`
+        }
+        confirmText="تأكيد تسجيل الدفعة"
+        cancelText="إلغاء"
+        isLoading={isSubmitting}
+        onConfirm={handleConfirmPayment}
+        onCancel={() => setPaymentConfirmation(null)}
+      />
 
       {/* Waive Charge(s) Modal (BR-22) */}
       <ConfirmModal

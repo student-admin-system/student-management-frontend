@@ -20,6 +20,19 @@ import {
   User,
 } from 'lucide-react';
 
+interface StatementPageMetadata {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+interface StatementResponse extends Student {
+  chargesPagination: StatementPageMetadata;
+  paymentsPagination: StatementPageMetadata;
+  attendancePagination: StatementPageMetadata;
+}
+
 function StatementReportContent() {
   useProtected();
   const searchParams = useSearchParams();
@@ -30,6 +43,18 @@ function StatementReportContent() {
   const [isSearching, setIsSearching] = useState(false);
 
   const [student, setStudent] = useState<Student | null>(null);
+  const [chargePage, setChargePage] = useState(1);
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [attendancePage, setAttendancePage] = useState(1);
+  const [chargePagination, setChargePagination] = useState<StatementPageMetadata>({
+    page: 1, limit: 20, total: 0, totalPages: 1,
+  });
+  const [paymentPagination, setPaymentPagination] = useState<StatementPageMetadata>({
+    page: 1, limit: 20, total: 0, totalPages: 1,
+  });
+  const [attendancePagination, setAttendancePagination] = useState<StatementPageMetadata>({
+    page: 1, limit: 20, total: 0, totalPages: 1,
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [printDate, setPrintDate] = useState('');
@@ -64,12 +89,30 @@ function StatementReportContent() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const loadStudent = useCallback(async (id: string) => {
+  const loadStudent = useCallback(async (
+    id: string,
+    pages: { chargesPage?: number; paymentsPage?: number; attendancePage?: number } = {}
+  ) => {
     try {
       setIsLoading(true);
       setError(null);
-      const data = await api.get<Student>(`/students/${id}`);
+      const nextPages = {
+        chargesPage: pages.chargesPage ?? 1,
+        paymentsPage: pages.paymentsPage ?? 1,
+        attendancePage: pages.attendancePage ?? 1,
+      };
+      const params = new URLSearchParams({
+        ...Object.fromEntries(Object.entries(nextPages).map(([key, value]) => [key, String(value)])),
+        pageSize: '20',
+      });
+      const data = await api.get<StatementResponse>(`/reports/statement/${id}?${params.toString()}`);
       setStudent(data);
+      setChargePage(nextPages.chargesPage);
+      setPaymentPage(nextPages.paymentsPage);
+      setAttendancePage(nextPages.attendancePage);
+      setChargePagination(data.chargesPagination);
+      setPaymentPagination(data.paymentsPagination);
+      setAttendancePagination(data.attendancePagination);
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل بيانات كشف حساب الطالب');
     } finally {
@@ -94,7 +137,11 @@ function StatementReportContent() {
       setError(null);
       await api.post(`/charges/${waiveTarget.id}/waive`);
       setWaiveTarget(null);
-      await loadStudent(student.id);
+      await loadStudent(student.id, {
+        chargesPage: chargePage,
+        paymentsPage: paymentPage,
+        attendancePage,
+      });
     } catch (err) {
       setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
     } finally {
@@ -345,6 +392,18 @@ function StatementReportContent() {
                 </div>
               </details>
             )}
+            {chargePagination.total > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+                <span className="text-xs text-gray-500">
+                  عرض {(chargePage - 1) * 20 + 1} إلى {Math.min(chargePage * 20, chargePagination.total)} من {chargePagination.total} بنداً
+                </span>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={chargePage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage - 1, paymentsPage: paymentPage, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+                  <span className="text-xs font-bold">{chargePage} / {chargePagination.totalPages}</span>
+                  <button type="button" disabled={chargePage >= chargePagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage + 1, paymentsPage: paymentPage, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Payments Table */}
@@ -393,6 +452,18 @@ function StatementReportContent() {
               </tbody>
             </table>
             </div>
+            {paymentPagination.total > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+                <span className="text-xs text-gray-500">
+                  عرض {(paymentPage - 1) * 20 + 1} إلى {Math.min(paymentPage * 20, paymentPagination.total)} من {paymentPagination.total} دفعة
+                </span>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={paymentPage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage - 1, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+                  <span className="text-xs font-bold">{paymentPage} / {paymentPagination.totalPages}</span>
+                  <button type="button" disabled={paymentPage >= paymentPagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage + 1, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Attendance Table */}
@@ -439,6 +510,18 @@ function StatementReportContent() {
               </tbody>
             </table>
             </div>
+            {attendancePagination.total > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+                <span className="text-xs text-gray-500">
+                  عرض {(attendancePage - 1) * 20 + 1} إلى {Math.min(attendancePage * 20, attendancePagination.total)} من {attendancePagination.total} حضوراً
+                </span>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={attendancePage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage, attendancePage: attendancePage - 1 })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+                  <span className="text-xs font-bold">{attendancePage} / {attendancePagination.totalPages}</span>
+                  <button type="button" disabled={attendancePage >= attendancePagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage, attendancePage: attendancePage + 1 })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : (

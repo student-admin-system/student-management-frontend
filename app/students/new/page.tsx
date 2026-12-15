@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
@@ -32,6 +32,7 @@ export default function NewStudentPage() {
   const [levels, setLevels] = useState<Level[]>([]);
   const [isLoadingLevels, setIsLoadingLevels] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const registrationInFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // Warnings / modals for FR-STU-02 and FR-STU-05
@@ -96,6 +97,8 @@ export default function NewStudentPage() {
   };
 
   const executeRegistration = async (ignoreDuplicates = false) => {
+    if (registrationInFlight.current) return;
+    registrationInFlight.current = true;
     try {
       setIsSubmitting(true);
       setError(null);
@@ -124,6 +127,7 @@ export default function NewStudentPage() {
         setError(getArabicErrorMessage(err, 'حدث خطأ أثناء تسجيل الطالب'));
       }
     } finally {
+      registrationInFlight.current = false;
       setIsSubmitting(false);
       setShowNoPhoneWarning(false);
     }
@@ -210,8 +214,9 @@ export default function NewStudentPage() {
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => executeRegistration(true)}
-              className="px-5 py-2 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700"
+              className="px-5 py-2 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700 disabled:opacity-50"
             >
               متابعة التسجيل على أي حال
             </button>

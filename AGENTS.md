@@ -23,18 +23,20 @@ Next.js 16 (App Router) + React 19 + Tailwind CSS 4 Arabic RTL frontend and PWA 
 - `/` (`app/page.tsx`) — Role-aware dashboard KPIs (active students, today's attendance, today's collections, total outstanding balance for Admin) and quick-action links.
 - `/login` (`app/login/page.tsx`) — Public staff login form.
 - `/parent` (`app/parent/page.tsx`) — **Public** parent inquiry portal (no login required; omitted from `Navbar` and `AuthGuard`/`proxy.ts` auth checks). Queries `POST /api/parent-inquiry` by phone number and Cairo month (`YYYY-MM`) and displays enrollments, attendance counts/records, due months/amounts, and exam results.
-- `/students`, `/students/new`, `/students/[id]` — Student directory with search, subject/level/status/debt filters, pagination, and CSV export (`lib/csv.ts`); new student registration with missing-phone/duplicate warnings; full student profile with info editing, status toggle, soft delete, attendance & exam tabs, billing method switching (`PATCH /billing/method`), reopening confirmed months (`POST /billing/reopen`, Admin), charge waivers (`POST /charges/:id/waive`), and payment group voiding (`POST /payments/groups/:id/void`, Admin).
-- `/attendance` (`app/attendance/page.tsx`) — Daily lesson attendance by Cairo date, subject, and level; displays effective fees and lesson number, records attendance with inline billing actions (`PAY_PER_LESSON`, `ATTEND_UNPAID`, `PAY_SUBSCRIPTION`, `DEFER_SUBSCRIPTION`), and supports voiding attendance (`POST /attendance/:id/void`).
+- `/students`, `/students/new`, `/students/[id]` — Student directory with search, subject/level/status/debt filters, pagination, and CSV export (`lib/csv.ts`); one student profile can contain multiple subject enrollments under the student's single level. Registration includes missing-phone/duplicate protection; profile includes info editing, status toggle, soft delete, attendance & exam tabs, subject-specific monthly billing method switching (`PATCH /billing/method`), charge waivers (`POST /charges/:id/waive`), and payment group voiding (`POST /payments/groups/:id/void`, Admin).
+- `/attendance` (`app/attendance/page.tsx`) — Daily lesson attendance scoped by Cairo date, `subjectId`, and `levelId`; loads `/attendance/lesson` counts and paginated recorded/not-yet-attended student lists, with student names linking to profiles. Records attendance with confirmation and inline billing actions (`PAY_PER_LESSON`, `ATTEND_UNPAID`, `PAY_SUBSCRIPTION`, `DEFER_SUBSCRIPTION`), and supports confirmed cancellation (`POST /attendance/:id/void`).
 - `/payments` (`app/payments/page.tsx`) — Two tabs: settling unpaid charges (`POST /payments`) and recording standalone monthly subscription payments (`POST /payments/subscription`), plus payment history and Admin payment group voiding.
 - `/exams` (`app/exams/page.tsx`) — Filter exams by subject and `YYYY-MM` month, create exams (`POST /exams`), enter roster scores (`PUT /exams/:examId/results`, where empty scores persist as `null` / absent), and delete exams.
 - `/subjects` (`app/subjects/page.tsx`) — Admin-only CRUD/activation for subjects and levels.
 - `/fees` (`app/fees/page.tsx`) — Admin-only monthly fee configuration (`subscriptionFee`, `perLessonFee`) per level.
 - `/reports/*`
   - `/reports/attendance` — Daily lesson attendance report (by level and Cairo date, present list + informational absent list + CSV export) and cumulative student attendance view.
-  - `/reports/collections` — Daily collections report by date with CSV export.
+    - Comprehensive student report filters lessons, present/absent totals, and records by enrolled subject; the profile overview remains unfiltered.
+  - `/reports/collections` — Daily collections report by date with 20-item pagination and CSV export.
   - `/reports/debtors` — Paginated debtors report filtered by subject/level, with CSV export and charge waive actions.
-  - `/reports/financial` — Admin-only monthly financial summary (charged, collected, waived, outstanding per subject/level) with CSV export.
-  - `/reports/statement` — Printable student financial statement with charge waive support.
+  - `/reports/financial` — Admin-only monthly financial summary (charged, collected, waived, outstanding per subject/level) with CSV export; waived/outstanding metrics link to subject-filtered reports, and ambiguous legacy rows remain visible as unassigned.
+  - `/reports/waived` — Waived-charge history filtered by subject, level, and month, with pagination and CSV export.
+  - `/reports/statement` — Printable student financial statement with paginated charges/payments/attendance and charge waive support.
 - `/settings` (`app/settings/page.tsx`) — Admin-only teacher/business name setting (`PATCH /settings`), assistant user creation/activation/name editing/password reset (`/users`), and own password change (`POST /auth/change-password`).
 
 ## PWA & Branding Assets
@@ -54,4 +56,10 @@ npm run build                # Production build + typecheck (next build)
 npm run lint                 # ESLint (eslint.config.mjs)
 npx playwright test          # E2E tests in e2e/critical-flows.spec.ts (requires backend & frontend running)
 ```
+
+## Subject-Scoped UI
+
+- Keep `subjectId` in URLs and API calls whenever a route is opened from a specific subject/level context; do not treat a level as if it belongs to one subject.
+- Attendance and reports use `YYYY-MM-DD` / `YYYY-MM` in Cairo time. Paginated lists default to 20 per page and should preserve active search/filter parameters.
+- Financial summary waived/outstanding totals are actionable links; avoid adding duplicate report buttons when the metric itself can carry the subject and level context.
 

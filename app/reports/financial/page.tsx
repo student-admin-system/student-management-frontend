@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
+import { getArabicErrorMessage } from '@/lib/errors';
 import {
   FileBarChart,
   Calendar,
@@ -17,9 +19,9 @@ import {
 } from 'lucide-react';
 
 interface SummaryItem {
-  subjectId: string;
+  subjectId: string | null;
   subjectName: string;
-  levelId: string;
+  levelId: string | null;
   levelName: string;
   archivedStudentsCount: number;
   charged: string;
@@ -43,6 +45,16 @@ export default function FinancialSummaryPage() {
     );
   }, []);
   const [summaryList, setSummaryList] = useState<SummaryItem[]>([]);
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [summaryTotals, setSummaryTotals] = useState({
+    charged: '0',
+    collected: '0',
+    waived: '0',
+    outstanding: '0',
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,22 +63,48 @@ export default function FinancialSummaryPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const res = await api.get<{ month: string; summary: SummaryItem[] }>(
-        `/reports/financial?month=${month}`
+      const res = await api.get<{
+        month: string;
+        summary: SummaryItem[];
+        data: SummaryItem[];
+        total: number;
+        totalPages: number;
+        summaryTotals: typeof summaryTotals;
+      }>(
+        `/reports/financial?month=${month}&page=${page}&pageSize=${pageSize}`
       );
       setSummaryList(res?.summary || []);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل الملخص المالي الشهري');
+      setTotal(res?.total || 0);
+      setTotalPages(res?.totalPages || 1);
+      setSummaryTotals(res?.summaryTotals || {
+        charged: '0', collected: '0', waived: '0', outstanding: '0',
+      });
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تحميل الملخص المالي الشهري'));
     } finally {
       setIsLoading(false);
     }
-  }, [month]);
+  }, [month, page]);
 
   useEffect(() => {
     fetchSummary();
   }, [fetchSummary]);
 
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
+    try {
+      const params = new URLSearchParams({ month, page: '1', pageSize: '100' });
+      const firstPage = await api.get<{
+        summary: SummaryItem[];
+        totalPages: number;
+      }>(`/reports/financial?${params.toString()}`);
+      const allSummary = [...(firstPage.summary || [])];
+      for (let nextPage = 2; nextPage <= (firstPage.totalPages || 1); nextPage++) {
+        params.set('page', String(nextPage));
+        const result = await api.get<{ summary: SummaryItem[] }>(
+          `/reports/financial?${params.toString()}`
+        );
+        allSummary.push(...(result.summary || []));
+      }
     const headers = [
       'المادة',
       'المستوى',
@@ -77,7 +115,7 @@ export default function FinancialSummaryPage() {
       'المبالغ المتبقية المستحقة (Outstanding)',
     ];
 
-    const rows = summaryList.map((s) => [
+    const rows = allSummary.map((s) => [
       s.subjectName,
       s.levelName,
       s.archivedStudentsCount,
@@ -88,12 +126,15 @@ export default function FinancialSummaryPage() {
     ]);
 
     downloadCSV(`الملخص_المالي_الشهري_${month}`, headers, rows);
+    } catch (err: any) {
+      setError(err?.message || 'تعذر تصدير الملخص المالي');
+    }
   };
 
-  const totalCharged = summaryList.reduce((sum, s) => sum + parseFloat(s.charged || '0'), 0);
-  const totalCollected = summaryList.reduce((sum, s) => sum + parseFloat(s.collected || '0'), 0);
-  const totalWaived = summaryList.reduce((sum, s) => sum + parseFloat(s.waived || '0'), 0);
-  const totalOutstanding = summaryList.reduce((sum, s) => sum + parseFloat(s.outstanding || '0'), 0);
+  const totalCharged = Number(summaryTotals.charged);
+  const totalCollected = Number(summaryTotals.collected);
+  const totalWaived = Number(summaryTotals.waived);
+  const totalOutstanding = Number(summaryTotals.outstanding);
 
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200">
@@ -108,7 +149,7 @@ export default function FinancialSummaryPage() {
 
         <button
           type="button"
-          disabled={summaryList.length === 0}
+          disabled={total === 0}
           onClick={handleExportCSV}
           className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-emerald-500/20 text-sm transition-all disabled:opacity-50 self-start sm:self-auto"
         >
@@ -126,7 +167,10 @@ export default function FinancialSummaryPage() {
         <input
           type="month"
           value={month}
-          onChange={(e) => setMonth(e.target.value)}
+          onChange={(e) => {
+            setMonth(e.target.value);
+            setPage(1);
+          }}
           className="max-w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
         />
       </div>
@@ -147,19 +191,24 @@ export default function FinancialSummaryPage() {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
+        <Link
+          href={`/reports/waived${month ? `?month=${encodeURIComponent(month)}` : ''}`}
+          className="block rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition-colors hover:border-purple-300 hover:bg-purple-50/40"
+        >
           <span className="text-xs text-purple-600 font-medium">إجمالي المعفى (Waived)</span>
           <div className="mt-2 break-words text-2xl font-extrabold text-purple-600 font-mono">
             {formatEGP(totalWaived)}
           </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
+        </Link>
+        <Link
+          href="/reports/debtors"
+          className="block rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition-colors hover:border-rose-300 hover:bg-rose-50/40"
+        >
           <span className="text-xs text-rose-600 font-medium">إجمالي المتبقي (Outstanding)</span>
           <div className="mt-2 break-words text-2xl font-extrabold text-rose-600 font-mono">
             {formatEGP(totalOutstanding)}
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Summary Table */}
@@ -167,7 +216,7 @@ export default function FinancialSummaryPage() {
         <div className="md:hidden p-3 space-y-3">
           {isLoading ? (
             <p className="py-8 text-center text-sm text-gray-400">جاري تحميل الملخص المالي...</p>
-          ) : summaryList.length === 0 ? (
+          ) : total === 0 ? (
             <p className="py-8 text-center text-sm text-gray-400">
               لا توجد بيانات مالية مسجلة لشهر {month}
             </p>
@@ -201,18 +250,28 @@ export default function FinancialSummaryPage() {
                       {formatEGP(item.collected)}
                     </dd>
                   </div>
-                  <div className="min-w-0 rounded-lg bg-purple-50 p-2">
+                  <Link
+                    href={item.subjectId && item.levelId
+                      ? `/reports/waived?month=${encodeURIComponent(month)}&subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
+                      : `/reports/waived?month=${encodeURIComponent(month)}`}
+                    className="min-w-0 rounded-lg bg-purple-50 p-2 transition-colors hover:bg-purple-100"
+                  >
                     <dt className="text-[11px] font-semibold text-purple-700">المعفى</dt>
                     <dd className="mt-1 break-words font-mono text-sm font-bold text-purple-700">
                       {formatEGP(item.waived)}
                     </dd>
-                  </div>
-                  <div className="min-w-0 rounded-lg bg-rose-50 p-2">
+                  </Link>
+                  <Link
+                    href={item.subjectId && item.levelId
+                      ? `/reports/debtors?subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
+                      : '/reports/debtors'}
+                    className="min-w-0 rounded-lg bg-rose-50 p-2 transition-colors hover:bg-rose-100"
+                  >
                     <dt className="text-[11px] font-semibold text-rose-700">المتبقي</dt>
                     <dd className="mt-1 break-words font-mono text-sm font-bold text-rose-700">
                       {formatEGP(item.outstanding)}
                     </dd>
-                  </div>
+                  </Link>
                 </dl>
               </article>
             ))
@@ -238,7 +297,7 @@ export default function FinancialSummaryPage() {
                     جاري تحميل الملخص المالي...
                   </td>
                 </tr>
-              ) : summaryList.length === 0 ? (
+              ) : total === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-400">
                     لا توجد بيانات مالية مسجلة لشهر {month}
@@ -265,10 +324,24 @@ export default function FinancialSummaryPage() {
                       {formatEGP(item.collected)}
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-purple-600">
-                      {formatEGP(item.waived)}
+                      <Link
+                        href={item.subjectId && item.levelId
+                          ? `/reports/waived?month=${encodeURIComponent(month)}&subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
+                          : `/reports/waived?month=${encodeURIComponent(month)}`}
+                        className="rounded px-1 hover:bg-purple-50 hover:underline"
+                      >
+                        {formatEGP(item.waived)}
+                      </Link>
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-rose-600">
-                      {formatEGP(item.outstanding)}
+                      <Link
+                        href={item.subjectId && item.levelId
+                          ? `/reports/debtors?subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
+                          : '/reports/debtors'}
+                        className="rounded px-1 hover:bg-rose-50 hover:underline"
+                      >
+                        {formatEGP(item.outstanding)}
+                      </Link>
                     </td>
                   </tr>
                 ))
@@ -276,6 +349,18 @@ export default function FinancialSummaryPage() {
             </tbody>
           </table>
         </div>
+        {total > 0 && (
+          <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
+            <span className="text-xs text-gray-500">
+              عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من {total} مادة/مستوى · 20 لكل صفحة
+            </span>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+              <span className="text-xs font-bold">{page} / {totalPages}</span>
+              <button type="button" disabled={page >= totalPages || isLoading} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

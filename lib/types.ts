@@ -236,6 +236,11 @@ export interface Attendance {
   charge?: Charge | null;
   user?: { name: string };
   recordedBy?: { id?: string; name: string };
+  charges?: Array<{
+    type: 'SUBSCRIPTION' | 'PER_LESSON';
+    status: ChargeStatus;
+    payments?: Array<{ id: string }>;
+  }>;
 }
 
 export interface StudentAttendanceReportItem {
@@ -286,6 +291,19 @@ export interface StudentAttendanceReport {
     totalAttended: number;
     totalAbsent: number;
   };
+  selectedSubjectId?: string | null;
+  subjects?: Array<{
+    subjectId: string;
+    subjectName: string;
+    subjectStudentNumber: number;
+  }>;
+  subjectBreakdown?: Array<{
+    subjectId: string;
+    subjectName: string;
+    totalHeld: number;
+    totalAttended: number;
+    totalAbsent: number;
+  }>;
   records: StudentAttendanceReportItem[];
   lessons?: StudentAttendanceReportItem[];
 }

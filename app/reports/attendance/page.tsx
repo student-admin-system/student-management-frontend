@@ -93,6 +93,7 @@ function AttendanceReportContent() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentReport, setStudentReport] = useState<StudentAttendanceReport | null>(null);
   const [studentReportMonth, setStudentReportMonth] = useState(() => getCurrentCairoMonth());
+  const [studentReportSubjectId, setStudentReportSubjectId] = useState('');
   const [studentReportPage, setStudentReportPage] = useState(1);
   const [studentReportPageSize, setStudentReportPageSize] = useState(20);
 
@@ -213,7 +214,7 @@ function AttendanceReportContent() {
   // Load student report
   const fetchStudentReport = useCallback(async (
     stuId: string,
-    options: { month: string; page: number; pageSize: number }
+    options: { month: string; page: number; pageSize: number; subjectId?: string }
   ) => {
     try {
       setIsLoading(true);
@@ -223,8 +224,9 @@ function AttendanceReportContent() {
         page: options.page.toString(),
         pageSize: options.pageSize.toString(),
       });
+      if (options.subjectId) params.set('subjectId', options.subjectId);
       const rep = await api.get<StudentAttendanceReport>(
-        `/attendance/student/${stuId}?${params.toString()}`
+        `/reports/attendance/student/${stuId}?${params.toString()}`
       );
       setStudentReport(rep);
     } catch (err) {
@@ -248,6 +250,7 @@ function AttendanceReportContent() {
         month: getCurrentCairoMonth(),
         page: 1,
         pageSize: 20,
+        subjectId: '',
       });
     });
 
@@ -284,10 +287,12 @@ function AttendanceReportContent() {
     setStudentSearchQuery('');
     setStudentSearchResults([]);
     setStudentReportPage(1);
+    setStudentReportSubjectId('');
     fetchStudentReport(stu.id, {
       month: studentReportMonth,
       page: 1,
       pageSize: studentReportPageSize,
+      subjectId: '',
     });
   };
 
@@ -346,13 +351,37 @@ function AttendanceReportContent() {
       }
     } else {
       if (!studentReport) return;
+      try {
+        setIsExporting(true);
       const headers = [
         'تاريخ الحصة',
         'رقم الحصة بالشهر',
         'المسؤول',
         'حالة الحضور',
       ];
-      const rows = monthlyStudentAttendanceRecords.map((r) => [
+      let exportRecords = monthlyStudentAttendanceRecords;
+      if (studentReportTotal > exportRecords.length && selectedStudent) {
+        const exportPageSize = 100;
+        const exportParams = new URLSearchParams({
+          month: studentReportMonth,
+          page: '1',
+          pageSize: String(exportPageSize),
+        });
+        if (studentReportSubjectId) exportParams.set('subjectId', studentReportSubjectId);
+        const firstPage = await api.get<StudentAttendanceReport>(
+          `/reports/attendance/student/${selectedStudent.id}?${exportParams.toString()}`
+        );
+        exportRecords = [...(firstPage.records || firstPage.lessons || [])];
+        const pages = Math.ceil((firstPage.total || 0) / exportPageSize);
+        for (let page = 2; page <= pages; page++) {
+          exportParams.set('page', String(page));
+          const result = await api.get<StudentAttendanceReport>(
+            `/reports/attendance/student/${selectedStudent.id}?${exportParams.toString()}`
+          );
+          exportRecords.push(...(result.records || result.lessons || []));
+        }
+      }
+      const rows = exportRecords.map((r) => [
         r.date,
         `حصة #${r.lessonNumber ?? r.monthlyLessonNumber ?? '-'}`,
         r.recordedBy?.name ?? r.recordedByName ?? '-',
@@ -363,6 +392,11 @@ function AttendanceReportContent() {
         headers,
         rows
       );
+      } catch (err) {
+        setError(getArabicErrorMessage(err, 'تعذر تصدير ملف CSV'));
+      } finally {
+        setIsExporting(false);
+      }
     }
   };
 
@@ -388,6 +422,18 @@ function AttendanceReportContent() {
     totalAttended: 0,
     totalAbsent: 0,
   };
+  const reportSubjectOptions = Array.from(
+    new Map(
+      [
+        ...(studentReport?.subjects || []),
+        ...(selectedStudent?.subjects || []).map((subject) => ({
+          subjectId: subject.subjectId,
+          subjectName: subject.subjectName,
+          subjectStudentNumber: subject.subjectStudentNumber,
+        })),
+      ].map((subject) => [subject.subjectId, subject])
+    ).values()
+  );
   const studentReportTotal = studentReport?.total ?? monthlyStudentAttendanceRecords.length;
   const studentReportTotalPages =
     studentReport?.totalPages ?? studentReport?.pagination?.totalPages ?? 1;
@@ -804,9 +850,7 @@ function AttendanceReportContent() {
                       }}
                       className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
                     >
-                      <option value={10}>10</option>
                       <option value={20}>20</option>
-                      <option value={50}>50</option>
                     </select>
                   </label>
                 </div>
@@ -978,12 +1022,41 @@ function AttendanceReportContent() {
                               month,
                               page: 1,
                               pageSize: studentReportPageSize,
+                              subjectId: studentReportSubjectId,
                             });
                           }
                         }}
                         className="min-h-11 rounded-lg border border-gray-200 bg-white px-2 text-xs"
                         aria-label="تصفية تقرير الحضور حسب الشهر"
                       />
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                      <span>المادة</span>
+                      <select
+                        value={studentReportSubjectId}
+                        onChange={(event) => {
+                          const subjectId = event.target.value;
+                          setStudentReportSubjectId(subjectId);
+                          setStudentReportPage(1);
+                          if (selectedStudent) {
+                            fetchStudentReport(selectedStudent.id, {
+                              month: studentReportMonth,
+                              page: 1,
+                              pageSize: studentReportPageSize,
+                              subjectId,
+                            });
+                          }
+                        }}
+                        className="min-h-11 max-w-48 rounded-lg border border-gray-200 bg-white px-2 text-xs"
+                        aria-label="تصفية تقرير الحضور حسب المادة"
+                      >
+                        <option value="">كل المواد</option>
+                        {reportSubjectOptions.map((subject) => (
+                          <option key={subject.subjectId} value={subject.subjectId}>
+                            {subject.subjectName}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                     <span className="text-xs text-gray-500">
                       {studentReportTotal} حصة
@@ -996,6 +1069,7 @@ function AttendanceReportContent() {
                     <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                       <tr>
                         <th className="py-3 px-4">تاريخ الحصة</th>
+                        <th className="py-3 px-4">المادة</th>
                         <th className="py-3 px-4">رقم الحصة بالشهر</th>
                         <th className="py-3 px-4">المسؤول عن التسجيل</th>
                         <th className="py-3 px-4">حالة الحضور</th>
@@ -1006,7 +1080,7 @@ function AttendanceReportContent() {
                         if (monthlyStudentAttendanceRecords.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={4} className="py-8 text-center text-gray-400">
+                              <td colSpan={5} className="py-8 text-center text-gray-400">
                                 لا توجد حصص مسجلة لهذا الطالب في شهر {studentReportMonth}
                               </td>
                             </tr>
@@ -1019,6 +1093,9 @@ function AttendanceReportContent() {
                             <tr key={rec.lessonId} className="hover:bg-gray-50/50">
                               <td className="py-3 px-4 font-mono font-bold text-gray-700">
                                 {rec.date}
+                              </td>
+                              <td className="py-3 px-4 text-xs font-semibold text-gray-700">
+                                {rec.subjectName || '-'}
                               </td>
                               <td className="py-3 px-4">
                                 <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-black">
@@ -1065,6 +1142,12 @@ function AttendanceReportContent() {
                             <dt className="text-gray-500">تاريخ الحصة</dt>
                             <dd className="mt-1 break-words font-mono font-bold text-gray-800">
                               {record.date}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-gray-500">المادة</dt>
+                            <dd className="mt-1 break-words font-semibold text-gray-800">
+                              {record.subjectName || '-'}
                             </dd>
                           </div>
                           <div className="min-w-0">
@@ -1116,14 +1199,13 @@ function AttendanceReportContent() {
                                 month: studentReportMonth,
                                 page: 1,
                                 pageSize,
+                                subjectId: studentReportSubjectId,
                               });
                             }
                           }}
                           className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
                         >
-                          <option value={10}>10</option>
                           <option value={20}>20</option>
-                          <option value={50}>50</option>
                         </select>
                       </label>
                     </div>
@@ -1140,6 +1222,7 @@ function AttendanceReportContent() {
                                 month: studentReportMonth,
                                 page,
                                 pageSize: studentReportPageSize,
+                                subjectId: studentReportSubjectId,
                               });
                             }
                           }}
@@ -1164,6 +1247,7 @@ function AttendanceReportContent() {
                                 month: studentReportMonth,
                                 page,
                                 pageSize: studentReportPageSize,
+                                subjectId: studentReportSubjectId,
                               });
                             }
                           }}

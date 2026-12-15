@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useAuth } from '@/lib/auth-context';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { getArabicErrorMessage } from '@/lib/errors';
@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 
 export default function AttendancePage() {
-  const { user } = useAuth();
   useProtected();
 
   const [date, setDate] = useState('');
@@ -56,11 +55,20 @@ export default function AttendancePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Student[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchPage, setSearchPage] = useState(1);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchTotalPages, setSearchTotalPages] = useState(1);
   const [submittingStudentId, setSubmittingStudentId] = useState<string | null>(null);
 
   // Lesson attendance & absent list
   const [recordedList, setRecordedList] = useState<Attendance[]>([]);
   const [absentList, setAbsentList] = useState<Array<{ id: string; studentNumber: number; fullName: string }>>([]);
+  const [recordedPage, setRecordedPage] = useState(1);
+  const [absentPage, setAbsentPage] = useState(1);
+  const [recordedTotal, setRecordedTotal] = useState(0);
+  const [absentTotal, setAbsentTotal] = useState(0);
+  const [recordedTotalPages, setRecordedTotalPages] = useState(1);
+  const [absentTotalPages, setAbsentTotalPages] = useState(1);
   const [activeTab, setActiveTab] = useState<'recorded' | 'absent'>('recorded');
   const [isLoadingRecorded, setIsLoadingRecorded] = useState(false);
 
@@ -76,8 +84,18 @@ export default function AttendancePage() {
   const [error, setError] = useState<string | null>(null);
 
   // Void modal
-  const [voidAttendanceId, setVoidAttendanceId] = useState<string | null>(null);
+  const [recordConfirmation, setRecordConfirmation] = useState<{
+    studentId: string;
+    studentName: string;
+    billingAction: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION';
+  } | null>(null);
+  const [voidAttendanceTarget, setVoidAttendanceTarget] = useState<{
+    id: string;
+    hasPaidPerLesson: boolean;
+    hasPerLessonCharge: boolean;
+  } | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
+  const recordInFlight = useRef(false);
 
   // Auto-dismiss attendance feedback banner after 5 seconds (5000ms)
   useEffect(() => {
@@ -129,6 +147,10 @@ export default function AttendancePage() {
     setEffectiveFee(null);
     setRecordedList([]);
     setAbsentList([]);
+    setRecordedPage(1);
+    setAbsentPage(1);
+    setRecordedTotal(0);
+    setAbsentTotal(0);
     setLessonNumber(null);
     setNoLessonOnDate(false);
     setError(null);
@@ -141,6 +163,10 @@ export default function AttendancePage() {
     setEffectiveFee(null);
     setRecordedList([]);
     setAbsentList([]);
+    setRecordedPage(1);
+    setAbsentPage(1);
+    setRecordedTotal(0);
+    setAbsentTotal(0);
     setLessonNumber(null);
     setNoLessonOnDate(false);
     setError(null);
@@ -164,12 +190,23 @@ export default function AttendancePage() {
   }, [subjectId, levelId, date]);
 
   // Load lesson attendances & absent list (with dynamic lesson numbering and backdated existence check)
-  const fetchLessonAttendance = useCallback(async () => {
+  const fetchLessonAttendance = useCallback(async (pageOverrides?: {
+    recordedPage?: number;
+    absentPage?: number;
+  }) => {
     if (!subjectId || !levelId || !date) return;
     try {
       setIsLoadingRecorded(true);
+      const params = new URLSearchParams({
+        levelId,
+        subjectId,
+        date,
+        pageSize: '20',
+        recordedPage: String(pageOverrides?.recordedPage ?? recordedPage),
+        absentPage: String(pageOverrides?.absentPage ?? absentPage),
+      });
       const res = await api.get<any>(
-        `/attendance/lesson?levelId=${levelId}&subjectId=${subjectId}&date=${date}`
+        `/attendance/lesson?${params.toString()}`
       );
       
       const isPast = cairoToday ? date < cairoToday : false;
@@ -179,28 +216,55 @@ export default function AttendancePage() {
         setNoLessonOnDate(true);
         setRecordedList([]);
         setAbsentList([]);
+        setRecordedTotal(0);
+        setAbsentTotal(0);
+        setRecordedTotalPages(1);
+        setAbsentTotalPages(1);
         setLessonNumber(null);
       } else {
         setNoLessonOnDate(false);
         if (res && res.attendances) {
           setRecordedList(res.attendances || []);
           setAbsentList(res.informationalAbsentList || []);
+          setRecordedTotal(
+            res.recordedTotal ?? res.recordedPagination?.totalItems ?? res.attendances.length
+          );
+          setAbsentTotal(
+            res.absentTotal ??
+              res.absentPagination?.totalItems ??
+              res.informationalAbsentList?.length ??
+              0
+          );
+          setRecordedTotalPages(res.recordedPagination?.totalPages ?? 1);
+          setAbsentTotalPages(res.absentPagination?.totalPages ?? 1);
           setLessonNumber(res.lessonNumber ?? null);
         } else if (Array.isArray(res)) {
           setRecordedList(res);
           setAbsentList([]);
+          setRecordedTotal(res.length);
+          setAbsentTotal(0);
+          setRecordedTotalPages(1);
+          setAbsentTotalPages(1);
         } else {
           setRecordedList([]);
           setAbsentList([]);
+          setRecordedTotal(0);
+          setAbsentTotal(0);
+          setRecordedTotalPages(1);
+          setAbsentTotalPages(1);
         }
       }
     } catch {
       setRecordedList([]);
       setAbsentList([]);
+      setRecordedTotal(0);
+      setAbsentTotal(0);
+      setRecordedTotalPages(1);
+      setAbsentTotalPages(1);
     } finally {
       setIsLoadingRecorded(false);
     }
-  }, [subjectId, levelId, date, cairoToday]);
+  }, [subjectId, levelId, date, cairoToday, recordedPage, absentPage]);
 
   useEffect(() => {
     fetchLessonAttendance();
@@ -210,6 +274,8 @@ export default function AttendancePage() {
   useEffect(() => {
     if (!searchQuery.trim() || !subjectId || !levelId) {
       setSearchResults([]);
+      setSearchTotal(0);
+      setSearchTotalPages(1);
       return;
     }
 
@@ -220,22 +286,26 @@ export default function AttendancePage() {
         const res = await api.get<any>(
           `/students?q=${encodeURIComponent(
             searchQuery.trim()
-          )}&forAttendance=true&levelId=${levelId}&subjectId=${subjectId}&month=${month}&pageSize=10`
+          )}&forAttendance=true&levelId=${levelId}&subjectId=${subjectId}&month=${month}&page=${searchPage}&pageSize=20`
         );
         const list = res.data || (Array.isArray(res) ? res : []);
         setSearchResults(list);
+        setSearchTotal(res.total ?? list.length);
+        setSearchTotalPages(res.totalPages ?? 1);
       } catch {
         setSearchResults([]);
+        setSearchTotal(0);
+        setSearchTotalPages(1);
       } finally {
         setIsSearching(false);
       }
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [searchQuery, subjectId, levelId, date]);
+  }, [searchQuery, searchPage, subjectId, levelId, date]);
 
   // Record attendance with specified billing action (SRS v2.0)
-  const handleRecord = async (
+  const handleRecord = (
     studentId: string,
     studentName: string,
     billingAction?: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION'
@@ -250,6 +320,17 @@ export default function AttendancePage() {
       return;
     }
 
+    setRecordConfirmation({
+      studentId,
+      studentName,
+      billingAction: billingAction || 'PAY_PER_LESSON',
+    });
+  };
+
+  const executeRecordAttendance = async () => {
+    if (!recordConfirmation || recordInFlight.current) return;
+    const { studentId, studentName, billingAction } = recordConfirmation;
+    recordInFlight.current = true;
     try {
       setSubmittingStudentId(studentId);
       setError(null);
@@ -260,34 +341,16 @@ export default function AttendancePage() {
         levelId,
         subjectId,
         lessonDate: date,
-        billingAction: billingAction || 'PAY_PER_LESSON',
+        billingAction,
       });
-      const selectedStudent = searchResults.find((student) => student.id === studentId);
-      if (res.attendance?.id && selectedStudent) {
-        setRecordedList((current) => [
-          ...current.filter((attendance) => attendance.id !== res.attendance.id),
-          {
-            id: res.attendance.id,
-            studentId,
-            lessonId: res.attendance.lessonId,
-            recordedById: user?.id,
-            userId: user?.id,
-            isVoided: false,
-            entryTimestamp: res.attendance.entryTimestamp,
-            student: selectedStudent,
-            lesson: { id: res.attendance.lessonId, levelId, subjectId, date },
-            recordedBy: user ? { id: user.id, name: user.name } : undefined,
-          },
-        ]);
-        setAbsentList((current) => current.filter((student) => student.id !== studentId));
-        setLessonNumber(res.lessonNumber ?? lessonNumber);
-      } else {
-        await fetchLessonAttendance();
-      }
+      setRecordedPage(1);
+      setAbsentPage(1);
+      await fetchLessonAttendance({ recordedPage: 1, absentPage: 1 });
 
       // Clear search query
       setSearchQuery('');
       setSearchResults([]);
+      setSearchPage(1);
 
       // Extract clear feedback message based on billing result
       let billingInfo = 'تم تسجيل الحضور بنجاح';
@@ -322,44 +385,27 @@ export default function AttendancePage() {
         lessonNumber: res.lessonNumber,
         note: res.note,
       });
+      setRecordConfirmation(null);
 
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر تسجيل الحضور'));
     } finally {
+      recordInFlight.current = false;
       setSubmittingStudentId(null);
     }
   };
 
   // Void attendance (PERM-08 with Cairo timezone check)
   const handleVoidAttendance = async () => {
-    if (!voidAttendanceId) return;
+    if (!voidAttendanceTarget) return;
     try {
       setIsVoiding(true);
       setError(null);
-      await api.post(`/attendance/${voidAttendanceId}/void`);
-      const voidedAttendance = recordedList.find((attendance) => attendance.id === voidAttendanceId);
-      const voidedStudent = voidedAttendance?.student;
-      setRecordedList((current) =>
-        current.map((attendance) =>
-          attendance.id === voidAttendanceId ? { ...attendance, isVoided: true } : attendance
-        )
-      );
-      if (
-        voidedAttendance &&
-        voidedStudent &&
-        !voidedStudent.deletedAt &&
-        !absentList.some((student) => student.id === voidedAttendance.studentId)
-      ) {
-        setAbsentList((current) => [
-          ...current,
-          {
-            id: voidedStudent.id,
-            studentNumber: voidedStudent.studentNumber,
-            fullName: voidedStudent.fullName,
-          },
-        ]);
-      }
-      setVoidAttendanceId(null);
+      await api.post(`/attendance/${voidAttendanceTarget.id}/void`);
+      setRecordedPage(1);
+      setAbsentPage(1);
+      await fetchLessonAttendance({ recordedPage: 1, absentPage: 1 });
+      setVoidAttendanceTarget(null);
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر إلغاء الحضور'));
     } finally {
@@ -418,7 +464,11 @@ export default function AttendancePage() {
           <input
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setRecordedPage(1);
+              setAbsentPage(1);
+            }}
             className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
           />
         </div>
@@ -566,7 +616,10 @@ export default function AttendancePage() {
             type="text"
             disabled={!hasSelection || noLessonOnDate}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSearchPage(1);
+            }}
             placeholder={
               !hasSelection
                 ? 'اختر المادة والمستوى أولاً لتفعيل البحث'
@@ -594,7 +647,8 @@ export default function AttendancePage() {
         )}
 
         {searchResults.length > 0 && (
-          <div className="border border-gray-200 rounded-2xl divide-y divide-gray-100 overflow-hidden bg-white shadow-xl">
+          <div className="border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-xl">
+            <div className="divide-y divide-gray-100">
             {searchResults.map((stu) => {
               const alreadyRecorded = recordedList.some(
                 (r) => r.studentId === stu.id && !r.isVoided
@@ -753,6 +807,32 @@ export default function AttendancePage() {
                 </div>
               );
             })}
+            </div>
+            {searchTotalPages > 1 && (
+              <div className="flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50 px-3 py-2">
+                <span className="text-xs text-gray-500">
+                  {searchTotal} طالب · صفحة {searchPage} من {searchTotalPages}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={searchPage <= 1 || isSearching}
+                    onClick={() => setSearchPage((current) => Math.max(1, current - 1))}
+                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                  >
+                    السابق
+                  </button>
+                  <button
+                    type="button"
+                    disabled={searchPage >= searchTotalPages || isSearching}
+                    onClick={() => setSearchPage((current) => Math.min(searchTotalPages, current + 1))}
+                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                  >
+                    التالي
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -771,7 +851,7 @@ export default function AttendancePage() {
               }`}
             >
               <CalendarCheck className="w-4 h-4" />
-              <span>الطلاب المسجلين بالدرس ({recordedList.filter((r) => !r.isVoided).length})</span>
+              <span>الطلاب المسجلين بالدرس ({recordedTotal})</span>
             </button>
 
             <button
@@ -784,13 +864,13 @@ export default function AttendancePage() {
               }`}
             >
               <UserX className="w-4 h-4" />
-              <span>طلاب لم يحضروا بعد ({absentList.length})</span>
+              <span>طلاب لم يحضروا بعد ({absentTotal})</span>
             </button>
           </div>
 
           <button
             type="button"
-            onClick={fetchLessonAttendance}
+            onClick={() => fetchLessonAttendance()}
             className="text-xs text-blue-600 hover:underline font-bold self-end sm:self-auto cursor-pointer"
           >
             تحديث القائمة
@@ -833,7 +913,13 @@ export default function AttendancePage() {
                         #{att.student?.studentNumber}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-gray-900">
-                        {att.student?.fullName}
+                        {att.student?.id ? (
+                          <Link href={`/students/${att.student.id}`} className="hover:text-blue-700 hover:underline">
+                            {att.student.fullName}
+                          </Link>
+                        ) : (
+                          att.student?.fullName
+                        )}
                         {att.student?.deletedAt && (
                           <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
                             محذوف من السجل النشط
@@ -858,7 +944,14 @@ export default function AttendancePage() {
                         {!att.isVoided && (
                           <button
                             type="button"
-                            onClick={() => setVoidAttendanceId(att.id)}
+                            onClick={() => {
+                              const perLessonCharge = att.charges?.find((charge) => charge.type === 'PER_LESSON');
+                              setVoidAttendanceTarget({
+                                id: att.id,
+                                hasPaidPerLesson: perLessonCharge?.status === 'PAID' || !!perLessonCharge?.payments?.length,
+                                hasPerLessonCharge: !!perLessonCharge,
+                              });
+                            }}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition-colors cursor-pointer"
                             title="إلغاء الحضور (نفس اليوم للقائم بالتسجيل، أو في أي وقت للمدير)"
                           >
@@ -897,7 +990,13 @@ export default function AttendancePage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-sm font-bold text-gray-900">
-                          {att.student?.fullName || 'اسم غير متاح'}
+                          {att.student?.id ? (
+                            <Link href={`/students/${att.student.id}`} className="hover:text-blue-700 hover:underline">
+                              {att.student.fullName}
+                            </Link>
+                          ) : (
+                            att.student?.fullName || 'اسم غير متاح'
+                          )}
                         </p>
                         {att.student?.deletedAt && (
                           <span className="mt-1 block w-fit rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
@@ -914,7 +1013,14 @@ export default function AttendancePage() {
                     {!att.isVoided && (
                       <button
                         type="button"
-                        onClick={() => setVoidAttendanceId(att.id)}
+                        onClick={() => {
+                          const perLessonCharge = att.charges?.find((charge) => charge.type === 'PER_LESSON');
+                          setVoidAttendanceTarget({
+                            id: att.id,
+                            hasPaidPerLesson: perLessonCharge?.status === 'PAID' || !!perLessonCharge?.payments?.length,
+                            hasPerLessonCharge: !!perLessonCharge,
+                          });
+                        }}
                         className="mt-3 min-h-11 w-full rounded-lg bg-rose-50 px-3 text-xs font-bold text-rose-700"
                         title="إلغاء الحضور (نفس اليوم للقائم بالتسجيل، أو في أي وقت للمدير)"
                       >
@@ -925,6 +1031,32 @@ export default function AttendancePage() {
                 ))
               )}
             </div>
+            {recordedTotal > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
+                <span className="text-xs text-gray-500">
+                  عرض {(recordedPage - 1) * 20 + 1} إلى {Math.min(recordedPage * 20, recordedTotal)} من {recordedTotal}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={recordedPage <= 1 || isLoadingRecorded}
+                    onClick={() => setRecordedPage((current) => Math.max(1, current - 1))}
+                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                  >
+                    السابق
+                  </button>
+                  <span className="self-center text-xs font-bold">{recordedPage} / {recordedTotalPages}</span>
+                  <button
+                    type="button"
+                    disabled={recordedPage >= recordedTotalPages || isLoadingRecorded}
+                    onClick={() => setRecordedPage((current) => Math.min(recordedTotalPages, current + 1))}
+                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                  >
+                    التالي
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           /* Absent List Tab */
@@ -948,7 +1080,9 @@ export default function AttendancePage() {
                         #{stu.studentNumber}
                       </span>
                       <span className="min-w-0 break-words text-xs font-bold text-gray-800">
-                        {stu.fullName}
+                        <Link href={`/students/${stu.id}`} className="hover:text-blue-700 hover:underline">
+                          {stu.fullName}
+                        </Link>
                       </span>
                     </div>
                     <button
@@ -962,21 +1096,76 @@ export default function AttendancePage() {
                 ))}
               </div>
             )}
+            {absentTotal > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+                <span className="text-xs text-gray-500">
+                  عرض {(absentPage - 1) * 20 + 1} إلى {Math.min(absentPage * 20, absentTotal)} من {absentTotal}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={absentPage <= 1 || isLoadingRecorded}
+                    onClick={() => setAbsentPage((current) => Math.max(1, current - 1))}
+                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                  >
+                    السابق
+                  </button>
+                  <span className="self-center text-xs font-bold">{absentPage} / {absentTotalPages}</span>
+                  <button
+                    type="button"
+                    disabled={absentPage >= absentTotalPages || isLoadingRecorded}
+                    onClick={() => setAbsentPage((current) => Math.min(absentTotalPages, current + 1))}
+                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                  >
+                    التالي
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
 
+      <ConfirmModal
+        isOpen={!!recordConfirmation}
+        title="تأكيد تسجيل الحضور"
+        message={
+          recordConfirmation
+            ? `تأكيد تسجيل حضور (${recordConfirmation.studentName})؟ ${
+                recordConfirmation.billingAction === 'PAY_PER_LESSON'
+                  ? `سيطبق النظام طريقة المحاسبة المعتمدة؛ عند نظام الحصة سيتم تحصيل ${formatEGP(effectiveFee?.perLessonFee)}، ويغطي الاشتراك الشهري الحصة دون رسم إضافي.`
+                  : recordConfirmation.billingAction === 'ATTEND_UNPAID'
+                    ? `سيُسجل الرسم مستحقاً لاحقاً عند نظام الحصة (${formatEGP(effectiveFee?.perLessonFee)}).`
+                    : recordConfirmation.billingAction === 'PAY_SUBSCRIPTION'
+                      ? `سيتم تسجيل سداد الاشتراك الشهري (${formatEGP(effectiveFee?.subscriptionFee)}).`
+                      : `سيتم تسجيل الاشتراك الشهري كمبلغ مستحق دون تحصيل الآن (${formatEGP(effectiveFee?.subscriptionFee)}).`
+              }`
+            : ''
+        }
+        confirmText="تأكيد التسجيل"
+        cancelText="إلغاء"
+        isLoading={!!submittingStudentId}
+        onConfirm={executeRecordAttendance}
+        onCancel={() => setRecordConfirmation(null)}
+      />
+
       {/* Void Attendance Modal */}
       <ConfirmModal
-        isOpen={!!voidAttendanceId}
+        isOpen={!!voidAttendanceTarget}
         title="تأكيد إلغاء الحضور"
-        message="هل أنت متأكد من إلغاء هذا الحضور؟ ملاحظة: يمكن للمساعد إلغاء الحضور الذي سجله بنفسه في نفس اليوم بتوقيت القاهرة فقط. إذا كانت الحصة مدفوعة، يجب إلغاء دفعة السداد أولاً."
+        message={
+          voidAttendanceTarget?.hasPaidPerLesson
+            ? 'هذا الدرس مسدد. عند التأكيد سيتم إلغاء الحضور وإلغاء رسم الحصة وإبطال الدفعة أو الدفعات المرتبطة به ذرياً؛ ولن يبقى أي دين عن هذه الحصة.'
+            : voidAttendanceTarget?.hasPerLessonCharge
+              ? 'سيتم إلغاء الحضور وإلغاء رسم الحصة غير المسدد المرتبط به حتى لا يبقى أي دين عن هذه الحصة.'
+              : 'هل أنت متأكد من إلغاء هذا الحضور؟ ستبقى رسوم الاشتراك الشهري كما هي. يمكن للمساعد إلغاء الحضور الذي سجله بنفسه في نفس اليوم بتوقيت القاهرة فقط.'
+        }
         confirmText="نعم، قم بالإلغاء"
         cancelText="تراجع"
         isDanger={true}
         isLoading={isVoiding}
         onConfirm={handleVoidAttendance}
-        onCancel={() => setVoidAttendanceId(null)}
+        onCancel={() => setVoidAttendanceTarget(null)}
       />
     </div>
   );

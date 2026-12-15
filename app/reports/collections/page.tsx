@@ -6,13 +6,16 @@ import { useProtected } from '@/lib/use-protected';
 import { api } from '@/lib/api';
 import { downloadCSV } from '@/lib/csv';
 import { formatEGP } from '@/lib/format';
+import { PaginatedResult } from '@/lib/types';
 import { Alert } from '@/components/Alert';
+import { getArabicErrorMessage } from '@/lib/errors';
 import {
   Banknote,
   Calendar,
   Download,
   User,
   CreditCard,
+  Search,
 } from 'lucide-react';
 
 interface DailyCollectionItem {
@@ -40,13 +43,16 @@ interface DailyCollectionItem {
 export default function DailyCollectionsPage() {
   useProtected();
 
-  const [date, setDate] = useState('');
-
-  useEffect(() => {
-    setDate(new Date().toISOString().split('T')[0]);
-  }, []);
+  const [date, setDate] = useState(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+  );
   const [payments, setPayments] = useState<DailyCollectionItem[]>([]);
   const [totalAmount, setTotalAmount] = useState('0');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const pageSize = 20;
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,27 +61,53 @@ export default function DailyCollectionsPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const res = await api.get<{
+      const params = new URLSearchParams({
+        date,
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (search.trim()) params.set('search', search.trim());
+      const res = await api.get<PaginatedResult<DailyCollectionItem> & {
         date: string;
         totalAmount: string;
         paymentsCount: number;
         payments: DailyCollectionItem[];
-      }>(`/reports/collections?date=${date}`);
+      }>(`/reports/collections?${params.toString()}`);
 
       setPayments(res?.payments || []);
       setTotalAmount(res?.totalAmount || '0');
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل تحصيلات اليوم');
+      setTotal(res?.total ?? res?.paymentsCount ?? 0);
+      setTotalPages(res?.totalPages ?? 1);
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'تعذر تحميل تحصيلات اليوم'));
     } finally {
       setIsLoading(false);
     }
-  }, [date]);
+  }, [date, page, search]);
 
   useEffect(() => {
     fetchCollections();
   }, [fetchCollections]);
 
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
+    try {
+      const params = new URLSearchParams({
+        date,
+        page: '1',
+        pageSize: '100',
+      });
+      if (search.trim()) params.set('search', search.trim());
+      const firstPage = await api.get<PaginatedResult<DailyCollectionItem> & {
+        payments: DailyCollectionItem[];
+      }>(`/reports/collections?${params.toString()}`);
+      const allPayments = [...(firstPage.payments || firstPage.data || [])];
+      for (let nextPage = 2; nextPage <= (firstPage.totalPages || 1); nextPage++) {
+        params.set('page', String(nextPage));
+        const result = await api.get<PaginatedResult<DailyCollectionItem> & {
+          payments: DailyCollectionItem[];
+        }>(`/reports/collections?${params.toString()}`);
+        allPayments.push(...(result.payments || result.data || []));
+      }
     const headers = [
       'رقم الطالب',
       'اسم الطالب',
@@ -87,7 +119,7 @@ export default function DailyCollectionsPage() {
       'المسؤول عن التحصيل',
     ];
 
-    const rows = payments.map((p) => [
+    const rows = allPayments.map((p) => [
       p.student?.studentNumber,
       p.student?.fullName,
       p.charge?.subject?.name || '-',
@@ -99,6 +131,9 @@ export default function DailyCollectionsPage() {
     ]);
 
     downloadCSV(`تحصيلات_${date}`, headers, rows);
+    } catch (err: any) {
+      setError(err?.message || 'تعذر تصدير تحصيلات اليوم');
+    }
   };
 
   return (
@@ -113,6 +148,20 @@ export default function DailyCollectionsPage() {
             كشف بجميع المبالغ المحصلة في اليوم المحدد وهوية المستخدم المسجل
           </p>
         </div>
+
+        <label className="relative block">
+          <Search className="absolute right-3 top-3 h-4 w-4 text-gray-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="البحث باسم الطالب أو رقمه"
+            className="min-h-11 w-full rounded-xl border border-gray-200 bg-white pr-9 pl-3 text-sm"
+          />
+        </label>
 
         <button
           type="button"
@@ -135,7 +184,10 @@ export default function DailyCollectionsPage() {
           <input
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
           />
         </div>
@@ -146,6 +198,16 @@ export default function DailyCollectionsPage() {
             <div className="mt-1 text-2xl font-black text-emerald-600 font-mono">
               {formatEGP(totalAmount)}
             </div>
+            {total > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
+                <span className="text-xs text-gray-500">عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من {total}</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+                  <span className="text-xs font-bold">{page} / {totalPages}</span>
+                  <button type="button" disabled={page >= totalPages || isLoading} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+                </div>
+              </div>
+            )}
           </div>
           <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
             <Banknote className="w-6 h-6" />
@@ -158,7 +220,7 @@ export default function DailyCollectionsPage() {
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-bold text-gray-900 text-sm flex items-center gap-2">
             <CreditCard className="w-4 h-4 text-blue-600" />
-            <span>سجل المدفوعات المسددة ({payments.length})</span>
+            <span>سجل المدفوعات المسددة ({total})</span>
           </h2>
         </div>
 

@@ -25,7 +25,6 @@ import {
   UserCheck,
   Receipt,
   Banknote,
-  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 
@@ -90,13 +89,6 @@ function StudentDetailContent() {
   const [waiveChargeId, setWaiveChargeId] = useState<string | null>(null);
   const [isWaivingCharge, setIsWaivingCharge] = useState(false);
 
-  // Reopen monthly billing state (SRS v2.0 - Admin only)
-  const [reopenBilling, setReopenBilling] = useState<{
-    month: string;
-    subjectId: string;
-    subjectName: string;
-  } | null>(null);
-  const [isReopening, setIsReopening] = useState(false);
   const [billingMethodChange, setBillingMethodChange] = useState<{
     month: string;
     subjectId: string;
@@ -289,29 +281,6 @@ function StudentDetailContent() {
       setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
     } finally {
       setIsWaivingCharge(false);
-    }
-  };
-
-  // Handle Reopen Monthly Billing State (SRS v2.0, PERM-11) — per subject
-  const handleReopenMonth = async () => {
-    if (!reopenBilling || !studentId) return;
-    try {
-      setIsReopening(true);
-      setError(null);
-      await api.post('/billing/reopen', {
-        studentId,
-        month: reopenBilling.month,
-        subjectId: reopenBilling.subjectId,
-      });
-      setSuccess(
-        `تم إعادة ضبط طريقة الدفع لمادة (${reopenBilling.subjectName}) لشهر (${reopenBilling.month}) بنجاح`
-      );
-      setReopenBilling(null);
-      fetchStudent();
-    } catch (err: any) {
-      setError(getArabicErrorMessage(err, 'تعذر إعادة ضبط طريقة الدفع'));
-    } finally {
-      setIsReopening(false);
     }
   };
 
@@ -802,24 +771,6 @@ function StudentDetailContent() {
                               </button>
                             </>
                           )}
-                          {isAdmin && !student.deletedAt && st.isConfirmed && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setReopenBilling({
-                                  month: st.month,
-                                  subjectId: st.subjectId,
-                                  subjectName: subjectLabel,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:text-indigo-900 font-bold px-2 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer"
-                              title="إعادة ضبط طريقة الدفع للمادة وإلغاء الرسوم غير المسددة"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">إعادة ضبط طريقة الدفع (Reopen)</span>
-                              <span className="sm:hidden">إعادة الضبط</span>
-                            </button>
-                          )}
                         </div>
                       </td>
                     )}
@@ -1286,18 +1237,6 @@ function StudentDetailContent() {
         isLoading={isSavingStatus}
         onConfirm={handleToggleStatus}
         onCancel={() => setIsStatusModalOpen(false)}
-      />
-
-      {/* Reopen Month Confirmation Modal (SRS v2.0 - Admin Only) */}
-      <ConfirmModal
-        isOpen={!!reopenBilling}
-        title={`إعادة ضبط طريقة الدفع لمادة (${reopenBilling?.subjectName ?? ''}) لشهر (${reopenBilling?.month ?? ''})`}
-        message="وفقاً لـ (SRS v2.0 / PERM-11)، سيؤدي هذا الإجراء إلى فتح الشهر مجدداً لهذه المادة فقط وإلغاء رسومها غير المسددة أو المعفاة. إذا كانت هناك رسوم مسددة، يجب إلغاء دفعة السداد أولاً."
-        confirmText="تأكيد إعادة الضبط"
-        isDanger={false}
-        isLoading={isReopening}
-        onConfirm={handleReopenMonth}
-        onCancel={() => setReopenBilling(null)}
       />
 
       <ConfirmModal
