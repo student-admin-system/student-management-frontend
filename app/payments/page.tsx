@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, Suspense, useRef } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
@@ -502,7 +503,7 @@ function PaymentsContent() {
             </div>
 
             <div className="text-left sm:text-right">
-              <span className="text-xs text-slate-400">إجمالي الرسوم المستحقة</span>
+              <span className="text-xs text-slate-300">إجمالي المبلغ المتبقي</span>
               <div className="text-2xl font-extrabold text-amber-400">
                 {formatEGP(selectedStudent.outstandingBalance ?? 0)}
               </div>
@@ -510,8 +511,8 @@ function PaymentsContent() {
           </div>
 
           {selectedStudent.deletedAt && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
-              هذا سجل تاريخي لطالب محذوف من السجل النشط؛ تسجيل دفعات أو اشتراكات جديدة غير متاح.
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800">
+              الطالب مش ظاهر ضمن النشطين؛ مش متاح تسجيل دفعة جديدة.
             </div>
           )}
 
@@ -527,7 +528,7 @@ function PaymentsContent() {
               }`}
             >
               <Receipt className="w-4 h-4" />
-              <span>سداد رسوم مستحقة ({unpaidCharges.length})</span>
+              <span>سداد المستحق ({unpaidCharges.length})</span>
             </button>
 
             <button
@@ -540,7 +541,7 @@ function PaymentsContent() {
               }`}
             >
               <Sparkles className="w-4 h-4" />
-              <span>سداد اشتراك شهري جديد</span>
+              <span>اشتراك شهري</span>
             </button>
           </div>
 
@@ -550,7 +551,7 @@ function PaymentsContent() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
                   <Receipt className="w-5 h-5 text-blue-600" />
-                  <span>الرسوم المستحقة غير المسددة ({unpaidCharges.length})</span>
+                  <span>رسوم لسه متسددتش ({unpaidCharges.length})</span>
                 </h3>
 
                 {/* Received On Date */}
@@ -592,7 +593,7 @@ function PaymentsContent() {
 
               {unpaidCharges.length === 0 ? (
                 <div className="py-8 text-center text-sm text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                  لا توجد أي رسوم مستحقة غير مسددة على هذا الطالب حالياً
+                  مفيش رسوم مستحقة على الطالب دلوقتي.
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -818,8 +819,8 @@ function PaymentsContent() {
                   <Sparkles className="w-5 h-5 text-emerald-600" />
                   <span>سداد اشتراك شهري جديد (خارج تسجيل الحضور)</span>
                 </h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  يقوم هذا الإجراء بقفل نظام محاسبة الطالب للشهر المختار على نظام (اشتراك شهري)، وإنشاء رسم الاشتراك وتسجيل سداده فورياً.
+                <p className="mt-1 text-xs text-gray-500">
+                  سجّل الاشتراك الشهري للمادة والشهر المختارين.
                 </p>
               </div>
 
@@ -827,24 +828,27 @@ function PaymentsContent() {
                 <div className="p-4 bg-amber-50 border border-amber-300 rounded-2xl text-amber-950 space-y-1">
                   <div className="flex items-center gap-2 font-bold text-amber-900 text-sm">
                     <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                    <span>لا يمكن تسجيل اشتراك شهري لشهر ({subMonth})</span>
+                    <span>مش ممكن تسجّل اشتراك للشهر ده</span>
                   </div>
-                  <p className="text-xs text-amber-800 mr-7 leading-relaxed">
-                    طريقة المحاسبة لهذا الطالب مسجلة ومقفلة بنظام <strong>(الحصة الواحدة)</strong> لهذا الشهر لوجود حضور أو رسوم حصص مسجلة مسبقاً.
-                    ولا يمكن تسجيل اشتراك شهري لنفس الشهر. (ملاحظة: إذا كان هناك استثناء، يمكن للمدير فقط إعادة ضبط طريقة الدفع للشهر من صفحة ملف الطالب).
+                  <p className="mr-7 text-xs leading-relaxed text-amber-800">
+                    فيه حضور أو رسوم بالحصة للشهر ده. لو محتاج تغيّر طريقة الحساب، راجع{' '}
+                    <Link href={`/students/${selectedStudent.id}`} className="font-bold underline">
+                      ملف الطالب
+                    </Link>
+                    .
                   </p>
                 </div>
               )}
 
               {isSubscriptionWaived && (
                 <div role="alert" className="p-4 bg-purple-50 border border-purple-200 rounded-2xl text-purple-900 text-sm">
-                  تم إعفاء اشتراك شهر ({subMonth})؛ لن يظهر هذا الشهر كرسوم قابلة للسداد، ولا يمكن إلغاء الإعفاء من شاشة السداد.
+                  اشتراك الشهر ده معفى، ومش ممكن إلغاء الإعفاء من شاشة السداد.
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">المادة الدراسية:</label>
+                  <label className="mb-1 block text-xs font-bold text-gray-700">المادة:</label>
                   <select
                     required
                     value={subscriptionSubjectId}
@@ -853,7 +857,7 @@ function PaymentsContent() {
                     className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-hidden disabled:opacity-60"
                   >
                     {subscriptionSubjects.length === 0 ? (
-                      <option value="">لا توجد مواد مسجلة</option>
+                      <option value="">مفيش مواد مسجلة</option>
                     ) : (
                       subscriptionSubjects.map((subject) => (
                         <option key={subject.subjectId} value={subject.subjectId}>
@@ -865,7 +869,7 @@ function PaymentsContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">الشهر المراد سداده (YYYY-MM):</label>
+                  <label className="mb-1 block text-xs font-bold text-gray-700">شهر الاشتراك:</label>
                   <input
                     type="month"
                     required
@@ -876,7 +880,7 @@ function PaymentsContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">تاريخ استلام الدفعة:</label>
+                  <label className="mb-1 block text-xs font-bold text-gray-700">تاريخ الاستلام:</label>
                   <input
                     type="date"
                     required
@@ -923,20 +927,20 @@ function PaymentsContent() {
           )}
 
           {/* Payment History Card (BR-07, FR-PAY-06) */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+          <details className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-6">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <History className="w-5 h-5 text-gray-600" />
-                <span>سجل دفعات الطالب السابقة</span>
+                <span>سجل الدفعات</span>
               </h3>
               <span className="text-xs text-gray-500">
                 {selectedStudent.paymentGroups?.length || 0} دفعة
               </span>
-            </div>
+            </summary>
 
-            <div className="md:hidden p-4 space-y-3">
+            <div className="space-y-3 border-t border-gray-100 p-4 md:hidden">
               {!selectedStudent.paymentGroups?.length ? (
-                <div className="py-5 text-center text-gray-400 text-xs">لا توجد دفعات سابقة مسجلة</div>
+                <div className="py-5 text-center text-gray-500 text-sm">مفيش دفعات متسجلة قبل كده.</div>
               ) : (
                 selectedStudent.paymentGroups.map((group) => (
                   <div key={group.id} className="rounded-xl border border-gray-200 p-3 space-y-2">
@@ -971,7 +975,7 @@ function PaymentsContent() {
               )}
             </div>
 
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden overflow-x-auto border-t border-gray-100 md:block">
               <table className="w-full text-right text-sm">
                 <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                   <tr>
@@ -988,7 +992,7 @@ function PaymentsContent() {
                   selectedStudent.paymentGroups.length === 0 ? (
                     <tr>
                       <td colSpan={isAdmin ? 6 : 5} className="py-6 text-center text-gray-400 text-xs">
-                        لا توجد دفعات سابقة مسجلة
+                        مفيش دفعات متسجلة قبل كده.
                       </td>
                     </tr>
                   ) : (
@@ -1036,7 +1040,7 @@ function PaymentsContent() {
                 </tbody>
               </table>
             </div>
-          </div>
+            </details>
         </div>
       )}
 

@@ -176,14 +176,16 @@ export default function FeesPage() {
       {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
       {/* Level & Subject Selector */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Layers className="h-5 w-5 shrink-0 text-blue-600" />
-          <label className="shrink-0 text-sm font-bold text-gray-800">المستوى:</label>
+      <div className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-4">
+        <label className="min-w-0 text-xs font-bold text-gray-800">
+          <span className="mb-1 flex items-center gap-1.5">
+            <Layers className="h-4 w-4 shrink-0 text-blue-600" />
+            المستوى
+          </span>
           <select
             value={selectedLevelId}
             onChange={(e) => handleLevelChange(e.target.value)}
-            className="w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+            className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 sm:px-3"
           >
             {levels.map((lvl) => (
               <option key={lvl.id} value={lvl.id}>
@@ -191,16 +193,18 @@ export default function FeesPage() {
               </option>
             ))}
           </select>
-        </div>
+        </label>
 
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <BookOpen className="h-5 w-5 shrink-0 text-purple-600" />
-          <label className="shrink-0 text-sm font-bold text-gray-800">المادة:</label>
+        <label className="min-w-0 text-xs font-bold text-gray-800">
+          <span className="mb-1 flex items-center gap-1.5">
+            <BookOpen className="h-4 w-4 shrink-0 text-purple-600" />
+            المادة
+          </span>
           <select
             value={selectedSubjectId}
             onChange={(e) => setSelectedSubjectId(e.target.value)}
             disabled={offeredSubjects.length === 0}
-            className="w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
+            className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 disabled:opacity-60 sm:px-3"
           >
             {offeredSubjects.length === 0 ? (
               <option value="">لا توجد مواد في هذا المستوى</option>
@@ -212,12 +216,12 @@ export default function FeesPage() {
               ))
             )}
           </select>
-        </div>
+        </label>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Set / Update Fee Card */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-6">
+        <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="flex items-center gap-2 border-b border-gray-100 pb-4">
             <DollarSign className="w-5 h-5 text-emerald-600" />
             <h2 className="text-base font-bold text-gray-900">
@@ -234,21 +238,23 @@ export default function FeesPage() {
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-blue-600" />
-                <span>الشهر المطبق عليه (YYYY-MM)</span>
+                <span>شهر التطبيق</span>
               </label>
               <input
                 type="month"
                 required
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                lang="ar"
+                dir="ltr"
+                className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-left font-mono text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
               />
               <p className="text-xs text-gray-400 mt-1">
-                يسري التعديل من اليوم الأول للشهر. إذا وُجدت رسوم غير ملغاة بالشهر يتم تجميد المصروفات.
+                التعديل يبدأ من أول الشهر، ومش ممكن تغييره لو فيه رسوم مسجلة عليه.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
                   رسوم الاشتراك الشهري (ج.م)
@@ -261,7 +267,7 @@ export default function FeesPage() {
                   value={subscriptionFee}
                   onChange={(e) => setSubscriptionFee(e.target.value)}
                   placeholder="0.00"
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-900 outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm font-bold text-gray-900 outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono sm:px-3"
                 />
               </div>
 
@@ -277,7 +283,7 @@ export default function FeesPage() {
                   value={perLessonFee}
                   onChange={(e) => setPerLessonFee(e.target.value)}
                   placeholder="0.00"
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-900 outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm font-bold text-gray-900 outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono sm:px-3"
                 />
               </div>
             </div>
@@ -286,7 +292,7 @@ export default function FeesPage() {
               <button
                 type="submit"
                 disabled={isSaving || !selectedLevelId || !selectedSubjectId}
-                className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-emerald-500/20 text-sm transition-all disabled:opacity-50"
+                className="min-h-11 w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 rounded-xl text-sm transition-all disabled:opacity-50"
               >
                 {isSaving ? (
                   <span>جاري الحفظ...</span>
@@ -302,8 +308,8 @@ export default function FeesPage() {
         </div>
 
         {/* Historical Fees List */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs">
+          <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-4 sm:px-6">
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <History className="w-5 h-5 text-purple-600" />
               <span>سجل المصروفات المحددة للمستوى</span>
@@ -313,7 +319,42 @@ export default function FeesPage() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="space-y-2 p-3 md:hidden">
+            {fees.length === 0 ? (
+              <p className="py-6 text-center text-sm text-gray-400">
+                مفيش مصروفات متسجلة للمستوى ده لسه.
+              </p>
+            ) : (
+              fees.map((fee) => (
+                <article key={fee.id} className="min-w-0 rounded-xl border border-gray-200 p-3">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-sm font-bold text-gray-900">
+                        {fee.subject?.name || subjectNameOf(fee.subjectId) || '-'}
+                      </h3>
+                      <p dir="ltr" className="mt-1 text-left font-mono text-xs text-gray-500">{fee.month}</p>
+                    </div>
+                  </div>
+                  <dl className="mt-3 grid min-w-0 grid-cols-2 gap-2 border-t border-gray-100 pt-3 text-xs">
+                    <div className="min-w-0">
+                      <dt className="text-gray-500">اشتراك شهري</dt>
+                      <dd className="mt-1 break-words font-mono font-bold text-gray-900">
+                        {formatEGP(fee.subscriptionFee)}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-gray-500">رسم الحصة</dt>
+                      <dd className="mt-1 break-words font-mono font-bold text-gray-900">
+                        {formatEGP(fee.perLessonFee)}
+                      </dd>
+                    </div>
+                  </dl>
+                </article>
+              ))
+            )}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-right text-sm">
               <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
                 <tr>

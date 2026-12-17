@@ -37,7 +37,7 @@ Next.js 16 (App Router) + React 19 + Tailwind CSS 4 Arabic RTL frontend and PWA 
   - `/reports/debtors` — Paginated debtors report filtered by subject/level, with CSV export and charge waive actions.
   - `/reports/financial` — Admin-only monthly financial summary (charged, collected, waived, outstanding per subject/level) with CSV export; waived/outstanding metrics link to subject-filtered reports, and ambiguous legacy rows remain visible as unassigned.
   - `/reports/waived` — Waived-charge history filtered by subject, level, and month, with pagination and CSV export.
-  - `/reports/statement` — Printable student financial statement with paginated charges/payments/attendance and charge waive support.
+  - `/reports/statement` — Printable student financial statement with paginated charges and payments, charge waive support, and a link to the separate student attendance report. The backend currently still returns its attendance page in this response; the frontend does not display it.
 - `/settings` (`app/settings/page.tsx`) — Admin-only teacher/business name setting (`PATCH /settings`), assistant user creation/activation/name editing/password reset (`/users`), and own password change (`POST /auth/change-password`).
 
 ## PWA & Branding Assets

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { getArabicErrorMessage } from '@/lib/errors';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import {
   CalendarCheck,
   CreditCard,
@@ -51,7 +52,7 @@ export default function DashboardPage() {
         const data = await api.get<DashboardStats>('/dashboard');
         setStats(data);
       } catch (err: any) {
-        setError(getArabicErrorMessage(err, 'تعذر تحميل بيانات لوحة التحكم'));
+        setError(getArabicErrorMessage(err, 'مش قادرين نحمّل بيانات لوحة التحكم'));
       } finally {
         setLoading(false);
       }
@@ -62,14 +63,17 @@ export default function DashboardPage() {
 
   if (isAuthLoading || !user) {
     return (
-      <div className="flex justify-center items-center py-24">
-        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      <div className="space-y-4 py-4" role="status" aria-label="بنجهّز لوحة التحكم...">
+        <span className="sr-only">بنجهّز لوحة التحكم...</span>
+        <SkeletonBlock className="h-32 w-full rounded-3xl" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => <SkeletonBlock key={index} className="h-28 w-full rounded-2xl" />)}
+        </div>
       </div>
     );
   }
 
   const displayName = isAdmin ? (stats?.businessName || user.name) : user.name;
-  const portalName = stats?.businessName || user.name;
   const portalUrl = stats?.tenantSlug && typeof window !== 'undefined'
     ? `${window.location.origin}/parent/${encodeURIComponent(stats.tenantSlug)}`
     : '';
@@ -78,9 +82,9 @@ export default function DashboardPage() {
     if (!portalUrl) return;
     try {
       await navigator.clipboard.writeText(portalUrl);
-      setPortalNotice('تم نسخ رابط بوابة ولي الأمر');
+      setPortalNotice('اتنسخ رابط بوابة ولي الأمر.');
     } catch {
-      setPortalNotice('تعذر النسخ تلقائياً. افتح الرابط وانسخه من شريط العنوان.');
+      setPortalNotice('مش قادرين ننسخ الرابط تلقائيًا. افتح البوابة وانسخه من شريط العنوان.');
     }
   };
 
@@ -95,32 +99,32 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300 overflow-x-hidden">
+      <div className="space-y-6 animate-in fade-in duration-300 overflow-x-hidden">
       {/* Welcome header */}
-      <div className="bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-500/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-700 rounded-3xl p-5 sm:p-7 text-white shadow-lg shadow-blue-500/10 flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
           <span className="inline-block px-3 py-1 bg-white/20 rounded-full text-xs font-semibold backdrop-blur-xs mb-3">
             {isAdmin ? 'حساب مدير النظام' : 'حساب مساعد'}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight break-words">
-            مرحباً بك، {displayName}
+            أهلاً يا {displayName}
           </h1>
           <p className="mt-2 text-blue-100 text-sm max-w-xl">
-            {stats?.businessName ? `${stats.businessName} • ` : ''}نظام إدارة المجموعات والطلاب، متابعة الحضور اليومي، وتسجيل الاشتراكات والمدفوعات
+            تابع الطلاب والحضور والمدفوعات والمبالغ المستحقة من مكان واحد.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-3 min-w-0">
           <Link
             href="/attendance"
-            className="flex min-w-0 flex-1 sm:flex-none items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-4 sm:px-5 py-3 rounded-2xl shadow-md transition-all text-sm"
+            className="flex min-h-11 min-w-0 flex-1 sm:flex-none items-center justify-center gap-2 bg-white text-blue-700 hover:bg-blue-50 active:bg-blue-100 font-bold px-4 sm:px-5 py-3 rounded-2xl shadow-md transition-colors text-sm"
           >
             <CalendarCheck className="w-5 h-5 text-blue-600" />
             <span>تسجيل حضور</span>
           </Link>
           <Link
             href="/payments"
-            className="flex min-w-0 flex-1 sm:flex-none items-center gap-2 bg-blue-800/80 hover:bg-blue-800 text-white font-bold px-4 sm:px-5 py-3 rounded-2xl border border-white/20 transition-all text-sm"
+            className="flex min-h-11 min-w-0 flex-1 sm:flex-none items-center justify-center gap-2 bg-blue-800/80 hover:bg-blue-800 active:bg-blue-950 text-white font-bold px-4 sm:px-5 py-3 rounded-2xl border border-white/20 transition-colors text-sm"
           >
             <CreditCard className="w-5 h-5" />
             <span>تسجيل مدفوعات</span>
@@ -129,24 +133,23 @@ export default function DashboardPage() {
       </div>
 
       {portalUrl && (
-        <section className="flex flex-col gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="font-bold text-blue-950">بوابة ولي الأمر الخاصة بـ {portalName}</h2>
-            <p className="mt-1 break-all text-xs text-blue-800">{portalUrl}</p>
-            {portalNotice && <p className="mt-1 text-xs font-semibold text-emerald-800" role="status">{portalNotice}</p>}
+        <div role="group" aria-label="رابط بوابة ولي الأمر" className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
+          <div className="flex min-w-0 items-center gap-2 text-sm text-gray-600">
+            <span className="font-semibold">بوابة ولي الأمر</span>
+            {portalNotice && <span className="truncate text-xs text-emerald-700" role="status">{portalNotice}</span>}
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <a href={portalUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-sm font-bold text-blue-800 shadow-xs">
+          <div className="flex flex-wrap gap-1.5">
+            <a href={portalUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-50 active:bg-blue-100">
               <ExternalLink className="h-4 w-4" /> فتح
             </a>
-            <button type="button" onClick={copyPortalUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-sm font-bold text-blue-800 shadow-xs">
-              <Copy className="h-4 w-4" /> نسخ
+            <button type="button" onClick={copyPortalUrl} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-50 active:bg-blue-100">
+              <Copy className="h-4 w-4" /> نسخ الرابط
             </button>
-            <button type="button" onClick={sharePortalUrl} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-3 text-sm font-bold text-white shadow-xs">
+            <button type="button" onClick={sharePortalUrl} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-50 active:bg-blue-100">
               <Share2 className="h-4 w-4" /> مشاركة
             </button>
           </div>
-        </section>
+        </div>
       )}
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
@@ -155,10 +158,11 @@ export default function DashboardPage() {
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {Array.from({ length: isAdmin ? 3 : 2 }, (_, i) => (
-            <div
-              key={i}
-              className="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs animate-pulse h-32"
-            ></div>
+            <div key={i} className="space-y-3 rounded-2xl border border-gray-100 bg-white p-5 shadow-xs">
+              <SkeletonBlock className="h-4 w-28" />
+              <SkeletonBlock className="h-8 w-32" />
+              <SkeletonBlock className="h-3 w-16" />
+            </div>
           ))}
         </div>
       ) : (
@@ -244,45 +248,39 @@ export default function DashboardPage() {
 
       {/* Quick Navigation Cards */}
       <div className="space-y-4">
-        <h2 className="text-lg font-bold text-gray-900">الإجراءات السريعة</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <h2 className="text-lg font-bold text-gray-900">اختصارات سريعة</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href="/students/new"
-            className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
+            className="group flex min-h-20 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50/40 active:bg-blue-50"
           >
             <div className="p-3 rounded-xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
               <UserPlus className="w-6 h-6" />
             </div>
             <div>
               <h3 className="font-bold text-gray-900 text-sm group-hover:text-blue-600 transition-colors">
-                تسجيل طالب جديد
+                سجّل طالب جديد
               </h3>
-              <p className="text-xs text-gray-500 mt-1">
-                إضافة بيانات طالب ومستواه التعليمي
-              </p>
             </div>
           </Link>
 
           <Link
             href="/students"
-            className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
+            className="group flex min-h-20 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50/40 active:bg-blue-50"
           >
             <div className="p-3 rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
               <Users className="w-6 h-6" />
             </div>
             <div>
               <h3 className="font-bold text-gray-900 text-sm group-hover:text-indigo-600 transition-colors">
-                قائمة الطلاب
+                الطلاب
               </h3>
-              <p className="text-xs text-gray-500 mt-1">
-                البحث والتصفية وعرض ملفات الطلاب
-              </p>
             </div>
           </Link>
 
           <Link
             href="/exams"
-            className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
+            className="group flex min-h-20 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50/40 active:bg-blue-50"
           >
             <div className="p-3 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
               <ClipboardList className="w-6 h-6" />
@@ -291,9 +289,6 @@ export default function DashboardPage() {
               <h3 className="font-bold text-gray-900 text-sm group-hover:text-amber-600 transition-colors">
                 الامتحانات والدرجات
               </h3>
-              <p className="text-xs text-gray-500 mt-1">
-                إنشاء الامتحانات وتسجيل درجات الطلاب
-              </p>
             </div>
           </Link>
 
@@ -301,7 +296,7 @@ export default function DashboardPage() {
             <>
               <Link
                 href="/reports/financial"
-                className="bg-white p-5 rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex items-start gap-4"
+                className="group flex min-h-20 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50/40 active:bg-blue-50"
               >
                 <div className="p-3 rounded-xl bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition-colors">
                   <FileBarChart className="w-6 h-6" />
@@ -310,9 +305,6 @@ export default function DashboardPage() {
                   <h3 className="font-bold text-gray-900 text-sm group-hover:text-purple-600 transition-colors">
                     التقارير المالية
                   </h3>
-                  <p className="text-xs text-gray-500 mt-1">
-                    كشوف الحسابات والمدينين والملخص المالي
-                  </p>
                 </div>
               </Link>
             </>

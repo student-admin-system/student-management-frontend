@@ -164,6 +164,7 @@ export default function ExamsPage() {
     const preferredSubject = subjects.find((subject) => subject.id === preferredSubjectId);
     setFormSubjectId(preferredSubjectId);
     setFormLevelId(preferredSubject?.levels?.find((level) => level.isActive)?.id ?? '');
+    setError(null);
     setShowCreateForm(true);
   };
 
@@ -271,25 +272,38 @@ export default function ExamsPage() {
         </button>
       </header>
 
-      {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
+      {error && !showCreateForm && <Alert type="error" message={error} onClose={() => setError(null)} />}
       {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
       {showCreateForm && (
-        <section className="min-w-0 rounded-2xl border border-blue-100 bg-white p-4 shadow-xs sm:p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 font-bold text-gray-900">
-              <Plus className="h-5 w-5 text-blue-600" />
-              إنشاء امتحان
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowCreateForm(false)}
-              className="min-h-10 rounded-lg px-3 text-sm font-bold text-gray-600 hover:bg-gray-100"
-            >
-              إغلاق
-            </button>
-          </div>
-          <form onSubmit={handleCreateExam} className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs sm:items-center sm:p-4"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !isCreating) setShowCreateForm(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-exam-title"
+            className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id="create-exam-title" className="flex items-center gap-2 font-bold text-gray-900">
+                <Plus className="h-5 w-5 text-blue-600" />
+                إنشاء امتحان
+              </h2>
+              <button
+                type="button"
+                disabled={isCreating}
+                onClick={() => setShowCreateForm(false)}
+                className="min-h-11 rounded-lg px-3 text-sm font-bold text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+              >
+                إغلاق
+              </button>
+            </div>
+            {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
+            <form onSubmit={handleCreateExam} className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="min-w-0 text-xs font-bold text-gray-700">
             اسم الامتحان
             <input
@@ -366,8 +380,9 @@ export default function ExamsPage() {
           >
             {isCreating ? 'جاري إنشاء الامتحان...' : 'إنشاء الامتحان'}
           </button>
-          </form>
-        </section>
+            </form>
+          </section>
+        </div>
       )}
 
       <section className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
@@ -379,7 +394,7 @@ export default function ExamsPage() {
             </h2>
             <p className="mt-1 text-xs text-gray-500">اختر امتحاناً لعرض الطلاب وتسجيل الدرجات</p>
           </div>
-          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid min-w-0 grid-cols-2 gap-3">
             <label className="min-w-0 text-xs font-bold text-gray-600">
               المادة
               <select

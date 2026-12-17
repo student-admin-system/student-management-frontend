@@ -84,6 +84,7 @@ export default function ParentInquiryPage() {
   const [month, setMonth] = useState(getCairoMonth);
   const [students, setStudents] = useState<ParentInquiryStudent[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export default function ParentInquiryPage() {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!phone.trim()) {
-      setError('يرجى إدخال رقم الهاتف');
+      setError('اكتب رقم الموبايل المسجل في المدرسة.');
       return;
     }
 
@@ -103,28 +104,37 @@ export default function ParentInquiryPage() {
       setIsLoading(true);
       setError(null);
       setStudents([]);
+      setHasSearched(false);
       const response = await api.post<ParentInquiryResponse>(`/parent-inquiry/${encodeURIComponent(slug)}`, {
         phone: phone.trim(),
         month,
       });
       setStudents(response.students);
+      setHasSearched(true);
       if (response.businessName) setBusinessName(response.businessName);
     } catch (requestError) {
-      setError(getArabicErrorMessage(requestError, 'تعذر إتمام الاستعلام. يرجى المحاولة لاحقاً.'));
+      setError(getArabicErrorMessage(requestError, 'مش قادرين نكمل الاستعلام. حاول تاني بعد شوية.'));
     } finally {
       setIsLoading(false);
     }
   };
 
-  if (tenantMissing) return <main className="mx-auto max-w-xl rounded-2xl border bg-white p-8 text-center"><h1 className="text-xl font-extrabold">الصفحة غير متاحة</h1><p className="mt-2 text-sm text-gray-600">تعذر العثور على بوابة ولي الأمر المطلوبة.</p></main>;
+  if (tenantMissing) {
+    return (
+      <main className="mx-auto min-w-0 max-w-xl space-y-2 rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-xs sm:p-8">
+        <h1 className="text-xl font-extrabold text-gray-900">البوابة مش متاحة</h1>
+        <p className="text-sm leading-6 text-gray-600">مش قادرين نوصل للرابط ده. راجع الرابط مع المدرس.</p>
+      </main>
+    );
+  }
 
   return (
     <div className="mx-auto min-w-0 max-w-4xl space-y-6 overflow-x-hidden">
       <header className="space-y-2">
-        <h1 className="text-2xl font-extrabold text-gray-900">استعلام ولي الأمر</h1>
+        <h1 className="text-2xl font-extrabold text-gray-900">متابعة الطالب لولي الأمر</h1>
         {businessName && <p className="font-bold text-blue-800">{businessName}</p>}
         <p className="text-sm leading-6 text-gray-600">
-          أدخل رقم الهاتف المسجل لدى المدرسة للاطلاع على الحضور والاشتراكات والامتحانات.
+          اكتب رقم الموبايل المسجل في المدرسة وحدد الشهر لمتابعة الحضور والاشتراكات والامتحانات.
         </p>
       </header>
 
@@ -135,16 +145,21 @@ export default function ParentInquiryPage() {
         className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)_auto] sm:items-end sm:p-6"
       >
         <label className="min-w-0 text-sm font-bold text-gray-700">
-          رقم الهاتف
+          رقم الموبايل
           <input
             required
             type="tel"
             inputMode="tel"
             autoComplete="tel"
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="أدخل رقم هاتف الطالب أو ولي الأمر"
-            className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-base outline-hidden focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
+            onChange={(event) => {
+              setPhone(event.target.value);
+              setStudents([]);
+              setHasSearched(false);
+            }}
+            dir="ltr"
+            placeholder="موبايل الطالب أو ولي الأمر"
+            className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-left font-mono text-base outline-hidden focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
           />
         </label>
         <label className="min-w-0 text-sm font-bold text-gray-700">
@@ -153,7 +168,13 @@ export default function ParentInquiryPage() {
             required
             type="month"
             value={month}
-            onChange={(event) => setMonth(event.target.value)}
+            onChange={(event) => {
+              setMonth(event.target.value);
+              setStudents([]);
+              setHasSearched(false);
+            }}
+            lang="ar"
+            dir="ltr"
             className="mt-1 min-h-12 w-full min-w-0 max-w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-base outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </label>
@@ -162,9 +183,15 @@ export default function ParentInquiryPage() {
           disabled={isLoading || !month}
           className="inline-flex min-h-12 items-center justify-center rounded-xl bg-blue-700 px-6 text-sm font-bold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 sm:whitespace-nowrap"
         >
-          {isLoading ? 'جاري البحث...' : 'عرض البيانات'}
+          {isLoading ? 'بنبحث...' : 'عرض بيانات الطالب'}
         </button>
       </form>
+
+      {hasSearched && students.length === 0 && !error && (
+        <p className="rounded-xl border border-gray-200 bg-white p-4 text-center text-sm text-gray-600">
+          مفيش بيانات مطابقة للرقم والشهر دول. راجع رقم الموبايل المسجل في المدرسة وحاول تاني.
+        </p>
+      )}
 
       {isLoading && (
         <div className="flex items-center justify-center gap-3 rounded-xl bg-blue-50 p-5 text-sm font-semibold text-blue-800" role="status">
@@ -180,7 +207,9 @@ export default function ParentInquiryPage() {
         >
           <header className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
             <div className="min-w-0">
-              <p className="font-mono text-xs font-bold text-blue-700">رقم الطالب #{student.studentNumber}</p>
+              <p className="font-mono text-xs font-bold text-blue-700">
+                رقم الطالب <bdi dir="ltr">#{formatNumber(student.studentNumber)}</bdi>
+              </p>
               <h2 className="mt-1 break-words text-xl font-extrabold text-gray-900">{student.fullName}</h2>
               {student.guardianName && (
                 <p className="mt-1 text-sm text-gray-500">ولي الأمر: {student.guardianName}</p>
@@ -202,7 +231,7 @@ export default function ParentInquiryPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-gray-500">لا يوجد تسجيل لمادة أو مستوى في هذا الشهر.</p>
+              <p className="text-sm text-gray-500">الطالب مش متسجل في مادة أو مستوى الشهر ده.</p>
             )}
           </section>
 
@@ -223,7 +252,7 @@ export default function ParentInquiryPage() {
                 {attendance.records.map((record, index) => (
                   <li key={`${record.date}-${index}`} className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3 text-sm">
                     <span className="min-w-0 break-words">
-                      <span className="font-mono text-gray-500">{record.date}</span>
+                      <span dir="ltr" className="font-mono text-gray-500">{record.date}</span>
                       <span className="text-gray-400"> · </span>
                       {record.subject} — {record.level}
                     </span>
@@ -241,7 +270,7 @@ export default function ParentInquiryPage() {
             {typeof billing?.dueAmount === 'string' && Array.isArray(billing.dueMonths) ? (
               <>
                 <div className="rounded-xl bg-amber-50 p-4">
-                  <p className="text-xs font-semibold text-amber-800">إجمالي المستحقات المتبقية عن كل الشهور</p>
+                  <p className="text-xs font-semibold text-amber-800">إجمالي المبلغ المتبقي عن كل الشهور</p>
                   <p className="mt-1 break-words text-xl font-extrabold text-amber-950">
                     {formatEGP(billing.dueAmount)}
                   </p>
@@ -271,18 +300,18 @@ export default function ParentInquiryPage() {
                   <ul className="space-y-2">
                     {billing.dueMonths.map((dueMonth) => (
                       <li key={dueMonth.month} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-100 p-3 text-sm">
-                        <span className="font-mono font-semibold text-gray-700">{dueMonth.month}</span>
+                        <span dir="ltr" className="font-mono font-semibold text-gray-700">{dueMonth.month}</span>
                         <span className="shrink-0 font-bold text-amber-800">{formatEGP(dueMonth.amount)}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-gray-500">لا توجد مستحقات متبقية.</p>
+                  <p className="text-sm text-gray-500">مفيش مبالغ متبقية.</p>
                 )}
               </>
             ) : (
               <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
-                تعذر تحميل تفصيل المستحقات المتراكمة. يرجى المحاولة مرة أخرى لاحقاً.
+                مش قادرين نحمّل تفاصيل المبالغ المتبقية. حاول تاني بعد شوية.
               </p>
             )}
           </section>
@@ -298,7 +327,7 @@ export default function ParentInquiryPage() {
                         {exam.title}
                         {exam.subject?.name ? ` · ${exam.subject.name}` : ''}
                       </p>
-                      <p className="mt-1 font-mono text-xs text-gray-500">{exam.date}</p>
+                      <p dir="ltr" className="mt-1 font-mono text-xs text-gray-500">{exam.date}</p>
                     </div>
                     {exam.status === 'ABSENT' ? (
                       <span className="shrink-0 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">غائب</span>
@@ -309,7 +338,7 @@ export default function ParentInquiryPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-gray-500">لا توجد امتحانات مسجلة في هذا الشهر.</p>
+              <p className="text-sm text-gray-500">مفيش امتحانات متسجلة الشهر ده.</p>
             )}
           </section>
         </article>

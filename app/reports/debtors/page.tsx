@@ -14,7 +14,6 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import {
   Users,
   Download,
-  Filter,
   CreditCard,
   Phone,
   BookOpen,
@@ -165,22 +164,18 @@ function DebtorsReportContent() {
       {/* Title & Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">
-            قائمة المدينين (المتأخرات المالية)
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            كشف بجميع الطلاب الذين عليهم رسوم مستحقة غير مدفوعة مع إمكانية التصفية والتصدير
-          </p>
+          <h1 className="text-2xl font-extrabold text-gray-900">الطلاب عليهم مستحقات</h1>
+          <p className="mt-1 text-sm text-gray-500">الطلاب والرسوم اللي لسه متسددتش</p>
         </div>
 
         <button
           type="button"
           disabled={debtors.length === 0}
           onClick={handleExportCSV}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition-all hover:bg-emerald-700 disabled:opacity-50 self-start sm:self-auto"
+          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 sm:self-auto"
         >
           <Download className="w-4 h-4" />
-          <span>تصدير الصفحة CSV</span>
+          <span>تصدير CSV</span>
         </button>
       </div>
 
@@ -188,7 +183,7 @@ function DebtorsReportContent() {
       {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
       {/* KPI Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-gray-500 font-medium">عدد الطلاب المدينين</span>
           <div className="mt-2 text-2xl font-extrabold text-gray-900 font-mono">
@@ -205,15 +200,9 @@ function DebtorsReportContent() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs flex flex-wrap gap-4 items-center">
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-blue-600" />
-          <span className="text-xs font-bold text-gray-700">تصفية حسب:</span>
-        </div>
-
-        {/* Subject Filter */}
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-gray-500">المادة:</label>
+      <div className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
+        <label className="min-w-0 text-xs font-bold text-gray-700">
+          المادة
           <select
             value={selectedSubjectId}
             onChange={(e) => {
@@ -221,7 +210,7 @@ function DebtorsReportContent() {
               setSelectedLevelId('');
               setPage(1);
             }}
-            className="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold outline-hidden"
+            className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold outline-hidden"
           >
             <option value="">جميع المواد</option>
             {subjects.map((s) => (
@@ -230,19 +219,19 @@ function DebtorsReportContent() {
               </option>
             ))}
           </select>
-        </div>
+        </label>
 
         {/* Level Filter */}
         {selectedSubjectId && (
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-gray-500">المستوى:</label>
+          <label className="min-w-0 text-xs font-bold text-gray-700">
+            المستوى
             <select
               value={selectedLevelId}
               onChange={(e) => {
                 setSelectedLevelId(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold outline-hidden"
+              className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold outline-hidden"
             >
               <option value="">جميع المستويات</option>
               {availableLevels.map((lvl) => (
@@ -251,7 +240,7 @@ function DebtorsReportContent() {
                 </option>
               ))}
             </select>
-          </div>
+          </label>
         )}
       </div>
 
@@ -259,10 +248,10 @@ function DebtorsReportContent() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
         <div className="md:hidden p-3 space-y-3">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-gray-400">جاري تحميل التقرير...</p>
+            <p className="py-8 text-center text-sm text-gray-500">بنحمّل التقرير...</p>
           ) : debtors.length === 0 ? (
             <p className="py-8 text-center text-sm font-bold text-emerald-600">
-              لا توجد مبالغ متأخرة.
+              مفيش مبالغ متأخرة.
             </p>
           ) : (
             debtors.map((d) => (
@@ -296,7 +285,7 @@ function DebtorsReportContent() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-2">
                   {!d.deletedAt && (
                     <Link
                       href={`/payments?studentId=${d.studentId}`}
@@ -347,13 +336,13 @@ function DebtorsReportContent() {
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-gray-400">
-                    جاري تحميل التقرير...
+                    بنحمّل التقرير...
                   </td>
                 </tr>
               ) : debtors.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-emerald-600 font-bold">
-                    لا يوجد أي ديون أو مبالغ متأخرة! كافة الرسوم مسددة بالكامل.
+                    مفيش مبالغ متأخرة.
                   </td>
                 </tr>
               ) : (
@@ -427,10 +416,10 @@ function DebtorsReportContent() {
           <div className="flex flex-col gap-3 border-t border-gray-100 bg-gray-50/50 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-gray-500 sm:justify-start">
               <span>
-                عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من أصل{' '}
-                <strong className="text-gray-900">{total}</strong> طالب
+                  من {(page - 1) * pageSize + 1} لـ {Math.min(page * pageSize, total)} · الإجمالي{' '}
+                  <strong className="text-gray-900">{total}</strong>
               </span>
-              <span>20 طالباً لكل صفحة</span>
+                <span>20 في الصفحة</span>
             </div>
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-2">

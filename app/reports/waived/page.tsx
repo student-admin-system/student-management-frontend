@@ -141,22 +141,22 @@ function WaivedChargesReportContent() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">تقرير الرسوم المعفاة</h1>
-          <p className="mt-1 text-sm text-gray-500">سجل الرسوم التي تم إعفاؤها مع التصفية حسب المادة والمستوى والشهر</p>
+          <p className="mt-1 text-sm text-gray-500">الرسوم اللي اتعمل لها إعفاء</p>
         </div>
         <button
           type="button"
           disabled={!total || isExporting}
           onClick={handleExport}
-          className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 sm:self-auto"
+          className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50 sm:self-auto"
         >
           <Download className="h-4 w-4" />
-          {isExporting ? 'جاري التصدير...' : 'تصدير CSV'}
+          {isExporting ? 'بنصدّر...' : 'تصدير CSV'}
         </button>
       </div>
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
-      <section className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <label className="min-w-0 text-xs font-bold text-gray-700">
           المادة
           <select
@@ -216,9 +216,9 @@ function WaivedChargesReportContent() {
           <span className="text-sm font-bold text-purple-700">إجمالي الإعفاء: {formatEGP(totalWaivedAmount)}</span>
         </div>
         {isLoading ? (
-          <p className="py-12 text-center text-sm text-gray-400">جاري تحميل الرسوم المعفاة...</p>
+        <p className="py-12 text-center text-sm text-gray-500">بنحمّل الرسوم المعفاة...</p>
         ) : charges.length === 0 ? (
-          <p className="py-12 text-center text-sm text-gray-400">لا توجد رسوم معفاة تطابق عوامل التصفية</p>
+        <p className="py-12 text-center text-sm text-gray-500">مفيش رسوم معفاة مطابقة للفلاتر.</p>
         ) : (
           <>
             <div className="hidden overflow-x-auto md:block">
@@ -267,7 +267,7 @@ function WaivedChargesReportContent() {
         )}
         {total > 0 && (
           <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
-            <span className="text-xs text-gray-500">عرض {(page - 1) * 20 + 1} إلى {Math.min(page * 20, total)} من {total}</span>
+            <span className="text-xs text-gray-500">{(page - 1) * 20 + 1}–{Math.min(page * 20, total)} من {total}</span>
             <div className="flex items-center gap-2">
               <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
               <span className="text-xs font-bold">{page} / {totalPages}</span>

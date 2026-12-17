@@ -142,70 +142,70 @@ export default function FinancialSummaryPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">الملخص المالي الشهري</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            تقرير تفصيلي بالإيرادات والمبالغ المفروضة والمحصلة والمعفاة والمتأخرات لكل مادة ومستوى
-          </p>
+          <p className="mt-1 text-sm text-gray-500">الملخص الشهري للمبالغ المطلوبة والمدفوعة والمتبقية</p>
         </div>
 
         <button
           type="button"
           disabled={total === 0}
           onClick={handleExportCSV}
-          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-emerald-500/20 text-sm transition-all disabled:opacity-50 self-start sm:self-auto"
+          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 sm:self-auto"
         >
           <Download className="w-4 h-4" />
-          <span>تصدير ملف Excel / CSV</span>
+          <span>تصدير CSV</span>
         </button>
       </div>
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* Month Selector */}
-      <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex flex-wrap items-center gap-3">
+      <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
         <Calendar className="w-5 h-5 text-blue-600" />
-        <label className="text-sm font-bold text-gray-800 shrink-0">الشهر المالي:</label>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => {
-            setMonth(e.target.value);
-            setPage(1);
-          }}
-          className="max-w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
-        />
+        <label className="min-w-0 text-xs font-bold text-gray-700">
+          الشهر المالي
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => {
+              setMonth(e.target.value);
+              setPage(1);
+            }}
+            className="mt-1 min-h-11 w-full max-w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-bold font-mono outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+          />
+        </label>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <span className="text-xs text-gray-500 font-medium">إجمالي المفروض (Charged)</span>
-          <div className="mt-2 break-words text-2xl font-extrabold text-gray-900 font-mono">
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-5">
+          <span className="text-xs font-medium text-gray-500">المطلوب</span>
+          <div className="mt-2 break-words text-xl font-extrabold text-gray-900 font-mono sm:text-2xl">
             {formatEGP(totalCharged)}
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <span className="text-xs text-emerald-600 font-medium">إجمالي المحصل (Collected)</span>
-          <div className="mt-2 break-words text-2xl font-extrabold text-emerald-600 font-mono">
+        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-5">
+          <span className="text-xs font-medium text-emerald-700">المدفوع</span>
+          <div className="mt-2 break-words text-xl font-extrabold text-emerald-600 font-mono sm:text-2xl">
             {formatEGP(totalCollected)}
           </div>
         </div>
 
         <Link
           href={`/reports/waived${month ? `?month=${encodeURIComponent(month)}` : ''}`}
-          className="block rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition-colors hover:border-purple-300 hover:bg-purple-50/40"
+          className="block min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs transition-colors hover:border-purple-300 hover:bg-purple-50/40 sm:p-5"
         >
-          <span className="text-xs text-purple-600 font-medium">إجمالي المعفى (Waived)</span>
-          <div className="mt-2 break-words text-2xl font-extrabold text-purple-600 font-mono">
+          <span className="text-xs font-medium text-purple-700">المعفى</span>
+          <div className="mt-2 break-words text-xl font-extrabold text-purple-600 font-mono sm:text-2xl">
             {formatEGP(totalWaived)}
           </div>
         </Link>
         <Link
           href="/reports/debtors"
-          className="block rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition-colors hover:border-rose-300 hover:bg-rose-50/40"
+          className="block min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs transition-colors hover:border-rose-300 hover:bg-rose-50/40 sm:p-5"
         >
-          <span className="text-xs text-rose-600 font-medium">إجمالي المتبقي (Outstanding)</span>
-          <div className="mt-2 break-words text-2xl font-extrabold text-rose-600 font-mono">
+          <span className="text-xs font-medium text-rose-700">المتبقي</span>
+          <div className="mt-2 break-words text-xl font-extrabold text-rose-600 font-mono sm:text-2xl">
             {formatEGP(totalOutstanding)}
           </div>
         </Link>
@@ -215,10 +215,10 @@ export default function FinancialSummaryPage() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
         <div className="md:hidden p-3 space-y-3">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-gray-400">جاري تحميل الملخص المالي...</p>
+            <p className="py-8 text-center text-sm text-gray-500">بنحمّل الملخص المالي...</p>
           ) : total === 0 ? (
             <p className="py-8 text-center text-sm text-gray-400">
-              لا توجد بيانات مالية مسجلة لشهر {month}
+              مفيش بيانات مالية لشهر {month}.
             </p>
           ) : (
             summaryList.map((item) => (
@@ -233,7 +233,7 @@ export default function FinancialSummaryPage() {
                   </p>
                   {item.archivedStudentsCount > 0 && (
                     <span className="mt-1 block w-fit max-w-full break-words rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
-                      يتضمن {item.archivedStudentsCount} طالباً محذوفاً
+                      يشمل {item.archivedStudentsCount} طالب مش ظاهر ضمن النشطين
                     </span>
                   )}
                 </div>
@@ -294,13 +294,13 @@ export default function FinancialSummaryPage() {
               {isLoading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-400">
-                    جاري تحميل الملخص المالي...
+                    بنحمّل الملخص المالي...
                   </td>
                 </tr>
               ) : total === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-400">
-                    لا توجد بيانات مالية مسجلة لشهر {month}
+                    مفيش بيانات مالية لشهر {month}.
                   </td>
                 </tr>
               ) : (
@@ -313,7 +313,7 @@ export default function FinancialSummaryPage() {
                       {item.levelName}
                       {item.archivedStudentsCount > 0 && (
                         <span className="block mt-1 w-fit px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
-                          يتضمن {item.archivedStudentsCount} طالباً محذوفاً
+                          يشمل {item.archivedStudentsCount} طالب مش ظاهر ضمن النشطين
                         </span>
                       )}
                     </td>
@@ -352,7 +352,7 @@ export default function FinancialSummaryPage() {
         {total > 0 && (
           <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
             <span className="text-xs text-gray-500">
-              عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من {total} مادة/مستوى · 20 لكل صفحة
+              {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} من {total} · 20 في الصفحة
             </span>
             <div className="flex items-center gap-2">
               <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>

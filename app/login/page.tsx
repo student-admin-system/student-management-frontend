@@ -19,7 +19,7 @@ export default function LoginPage() {
     e.preventDefault();
     const cleanUsername = username.trim();
     if (!cleanUsername || !password) {
-      setError('يرجى إدخال اسم المستخدم وكلمة المرور');
+      setError('اكتب اسم المستخدم وكلمة المرور.');
       return;
     }
 
@@ -36,8 +36,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-3xl shadow-xl border border-gray-100">
+    <div className="min-h-[80vh] flex items-center justify-center py-8 px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-md min-w-0 space-y-6 rounded-3xl border border-gray-100 bg-white p-5 shadow-xl sm:space-y-8 sm:p-8">
         <div className="text-center">
           <div className="mx-auto w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20 mb-4">
             <BookOpen className="w-8 h-8" />
@@ -46,7 +46,7 @@ export default function LoginPage() {
             تسجيل الدخول
           </h2>
           <p className="mt-2 text-sm text-gray-500">
-            أدخل بيانات حسابك للمتابعة إلى طلّابي
+            سجّل دخولك بحساب المعلم أو المساعد.
           </p>
         </div>
 
@@ -78,7 +78,10 @@ export default function LoginPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="block w-full pr-11 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 text-base focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all outline-hidden"
+                  dir="ltr"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="block min-h-12 w-full min-w-0 pr-11 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-left text-gray-900 text-base focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all outline-hidden"
                   placeholder="اسم المستخدم"
                   autoComplete="username"
                 />
@@ -103,7 +106,8 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pr-11 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 text-base focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all outline-hidden"
+                  dir="ltr"
+                  className="block min-h-12 w-full min-w-0 pr-11 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-left text-gray-900 text-base focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all outline-hidden"
                   placeholder="••••••••"
                   autoComplete="current-password"
                 />
@@ -115,7 +119,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full flex justify-center items-center py-3.5 px-4 border border-transparent rounded-xl shadow-lg shadow-blue-500/25 text-base font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all disabled:opacity-50 cursor-pointer"
+              className="min-h-12 w-full flex justify-center items-center py-3.5 px-4 border border-transparent rounded-xl shadow-lg shadow-blue-500/25 text-base font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <span className="flex items-center gap-2">

@@ -16,11 +16,11 @@ export default function LegacyParentPage() {
       .catch(() => setChecking(false));
   }, [router]);
 
-  if (checking) return <main className="mx-auto max-w-xl p-8 text-center" aria-live="polite">جاري التحقق من بوابة ولي الأمر...</main>;
+  if (checking) return <main className="mx-auto min-w-0 max-w-xl p-5 text-center text-sm text-gray-600 sm:p-8" aria-live="polite">بنتأكد من رابط بوابة ولي الأمر...</main>;
   return (
-    <main className="mx-auto max-w-xl space-y-3 rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-xs">
+    <main className="mx-auto min-w-0 max-w-xl space-y-3 rounded-2xl border border-gray-200 bg-white p-5 text-center shadow-xs sm:p-8">
       <h1 className="text-xl font-extrabold text-gray-900">بوابة ولي الأمر</h1>
-      <p className="text-sm leading-7 text-gray-600">يرجى استخدام رابط بوابة ولي الأمر المخصص الذي أرسله إليك المدرس.</p>
+      <p className="text-sm leading-7 text-gray-600">استخدم رابط بوابة ولي الأمر اللي المدرس بعتهولك عشان تتابع بيانات الطالب.</p>
     </main>
   );
 }

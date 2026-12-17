@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { usePlatformAuth } from '@/lib/platform-auth';
+import { ScreenLoadingSkeleton } from '@/components/LoadingSkeleton';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -30,19 +31,14 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }
 
   if (isPlatformRoute) {
-    if (pathname === '/super-admin/login') return platformUser ? <div className="p-12 text-center">جاري التحويل...</div> : <>{children}</>;
-    if (platformLoading || !platformUser || user) return <div className="min-h-[60vh] flex items-center justify-center">جاري التحقق من صلاحيات مدير المنصة...</div>;
+    if (pathname === '/super-admin/login') return platformUser ? <div className="p-12 text-center" role="status">بنحوّلك...</div> : <>{children}</>;
+    if (platformLoading || !platformUser || user) return <ScreenLoadingSkeleton label="بنتأكد من صلاحيات مدير المنصة..." />;
     return <>{children}</>;
   }
 
   // While verifying authentication or if unauthenticated, show clean loading state and NEVER leak children/API calls
   if (isLoading || !user || platformUser) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-4">
-        <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-medium text-gray-500">جاري التحقق من الصلاحيات...</p>
-      </div>
-    );
+    return <ScreenLoadingSkeleton label="بنتأكد من صلاحياتك..." />;
   }
 
   // Authenticated: render protected page content

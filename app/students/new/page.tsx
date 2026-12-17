@@ -9,6 +9,7 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import { Level } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import { ArrowRight, UserPlus, AlertTriangle, RotateCcw, BookOpen, Layers, Check } from 'lucide-react';
 
 function getCairoToday() {
@@ -47,7 +48,7 @@ export default function NewStudentPage() {
         const data = await api.get<Level[]>('/subjects/levels');
         setLevels((data || []).filter((level) => level.isActive));
       } catch {
-        setError('تعذر تحميل قائمة المستويات الدراسية');
+        setError('مش قادرين نحمّل المستويات دلوقتي. جرّب تاني.');
       } finally {
         setIsLoadingLevels(false);
       }
@@ -124,7 +125,7 @@ export default function NewStudentPage() {
       if (err.data?.duplicates && err.data?.duplicates.length > 0) {
         setDuplicateWarning(err.data.duplicates);
       } else {
-        setError(getArabicErrorMessage(err, 'حدث خطأ أثناء تسجيل الطالب'));
+        setError(getArabicErrorMessage(err, 'حصلت مشكلة وإحنا بنسجّل الطالب. جرّب تاني.'));
       }
     } finally {
       registrationInFlight.current = false;
@@ -137,19 +138,19 @@ export default function NewStudentPage() {
     e.preventDefault();
 
     if (!fullName.trim()) {
-      setError('يرجى إدخال اسم الطالب كاملاً');
+      setError('اكتب اسم الطالب كامل.');
       return;
     }
     if (!levelId) {
-      setError('يرجى اختيار المستوى الدراسي');
+      setError('اختار المستوى الدراسي.');
       return;
     }
     if (selectedSubjectIds.length === 0) {
-      setError('يرجى اختيار مادة دراسية واحدة على الأقل من مواد هذا المستوى');
+      setError('اختار مادة واحدة على الأقل من مواد المستوى ده.');
       return;
     }
     if (!enrollmentDate) {
-      setError('يرجى اختيار تاريخ الالتحاق');
+      setError('اختار تاريخ بداية الطالب.');
       return;
     }
 
@@ -169,14 +170,15 @@ export default function NewStudentPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/students"
-            className="p-2 bg-white hover:bg-gray-100 rounded-xl border border-gray-200 text-gray-600 transition-colors"
+            aria-label="ارجع لقائمة الطلاب"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 transition-colors hover:bg-gray-100 active:bg-gray-200"
           >
             <ArrowRight className="w-5 h-5" />
           </Link>
           <div>
-            <h1 className="text-2xl font-extrabold text-gray-900">تسجيل طالب جديد</h1>
+            <h1 className="text-2xl font-extrabold text-gray-900">سجّل طالب جديد</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              اختر المستوى الدراسي ثم المواد التي يدرسها الطالب داخل نفس المستوى
+              اختار المستوى والمواد اللي بيدرسها الطالب.
             </p>
           </div>
         </div>
@@ -186,13 +188,13 @@ export default function NewStudentPage() {
 
       {/* Duplicate warning (FR-STU-05) */}
       {duplicateWarning && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-4">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-bold text-amber-900">تنبيه تشابه أسماء (طالب مكرر محتمل)</h3>
+              <h3 className="font-bold text-amber-900">فيه طالب تاني باسمه قريب</h3>
               <p className="text-sm text-amber-700 mt-1">
-                يوجد طالب أو أكثر مسجلين بنفس الاسم أو اسم مشابه جداً:
+                راجع الأسماء دي قبل ما تكمل:
               </p>
               <ul className="list-disc list-inside text-sm text-amber-800 font-semibold mt-2">
                 {duplicateWarning.map((d, idx) => (
@@ -200,7 +202,7 @@ export default function NewStudentPage() {
                 ))}
               </ul>
               <p className="text-xs text-amber-600 mt-3">
-                هل أنت متأكد من رغبتك في متابعة تسجيل هذا الطالب كطالب مستقل جديد؟
+                لو الطالب مختلف، كمّل التسجيل.
               </p>
             </div>
           </div>
@@ -208,7 +210,7 @@ export default function NewStudentPage() {
             <button
               type="button"
               onClick={() => setDuplicateWarning(null)}
-              className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50"
+              className="min-h-11 px-4 bg-white border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50"
             >
               إلغاء والتحقق
             </button>
@@ -216,7 +218,7 @@ export default function NewStudentPage() {
               type="button"
               disabled={isSubmitting}
               onClick={() => executeRegistration(true)}
-              className="px-5 py-2 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700 disabled:opacity-50"
+              className="min-h-11 px-5 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700 disabled:opacity-50"
             >
               متابعة التسجيل على أي حال
             </button>
@@ -227,8 +229,8 @@ export default function NewStudentPage() {
       {/* No phone warning modal (FR-STU-02) */}
       <ConfirmModal
         isOpen={showNoPhoneWarning}
-        title="تنبيه: لا يوجد أرقام هواتف"
-        message="لم يتم إدخال أي رقم هاتف (لا للطالب ولا لولي الأمر). هل ترغب في حفظ بيانات الطالب بدون أرقام اتصال؟ يمكن للمسؤول إضافة الأرقام لاحقاً."
+        title="مفيش رقم موبايل"
+        message="ماكتبتش رقم موبايل للطالب ولا لولي الأمر. تحب تحفظ البيانات من غير رقم؟ تقدر تضيفه بعدين."
         confirmText="حفظ بدون هاتف"
         cancelText="الرجوع لإدخال هاتف"
         isDanger={false}
@@ -238,8 +240,8 @@ export default function NewStudentPage() {
       />
 
       {/* Registration Form */}
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 sm:p-8 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
           {/* Full Name */}
           <div className="md:col-span-2">
             <label className="block text-sm font-bold text-gray-800 mb-1.5">
@@ -250,7 +252,7 @@ export default function NewStudentPage() {
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="مثال: أحمد محمد علي محمود"
+              placeholder="مثال: أحمد محمد علي"
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             />
           </div>
@@ -265,12 +267,14 @@ export default function NewStudentPage() {
               <span className="text-red-500">*</span>
             </label>
             {isLoadingLevels ? (
-              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
-                جاري تحميل المستويات...
+              <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3" role="status" aria-label="بنحمّل المستويات...">
+                <span className="sr-only">بنحمّل المستويات...</span>
+                <SkeletonBlock className="h-3 w-20" />
+                <SkeletonBlock className="h-11 w-full" />
               </div>
             ) : levels.length === 0 ? (
               <div className="text-xs text-red-600 p-2">
-                لا توجد مستويات مسجلة! يرجى إضافة مستوى ومواده أولاً من صفحة المواد.
+                مفيش مستويات متسجلة لسه. ضيف مستوى ومواده من صفحة المواد الأول.
               </div>
             ) : (
               <select
@@ -279,7 +283,7 @@ export default function NewStudentPage() {
                 onChange={(e) => handleLevelChange(e.target.value)}
                 className="w-full max-w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
               >
-                <option value="">اختر المستوى الدراسي</option>
+                <option value="">اختار المستوى</option>
                 {levels.map((level) => (
                   <option key={level.id} value={level.id}>
                     {level.name}
@@ -307,16 +311,18 @@ export default function NewStudentPage() {
               )}
             </label>
             {isLoadingLevels ? (
-              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-400">
-                جاري تحميل المواد...
+              <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3" role="status" aria-label="بنحمّل المواد...">
+                <span className="sr-only">بنحمّل المواد...</span>
+                <SkeletonBlock className="h-3 w-16" />
+                <SkeletonBlock className="h-11 w-full" />
               </div>
             ) : !levelId ? (
               <div className="px-4 py-3 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-xs text-gray-500">
-                اختر المستوى الدراسي أولاً لعرض المواد المتاحة فيه.
+                اختار المستوى الأول عشان تظهر مواده.
               </div>
             ) : availableSubjects.length === 0 ? (
               <div className="text-xs text-red-600 p-2">
-                لا توجد مواد مرتبطة بهذا المستوى. يرجى إضافة المواد للمستوى من صفحة المواد.
+                مفيش مواد للمستوى ده لسه. ضيف المواد من صفحة المواد الأول.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -364,17 +370,18 @@ export default function NewStudentPage() {
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             />
             <p className="text-xs text-gray-500 mt-1">
-              يتم تثبيت محاسبة الحصص تلقائياً لشهر الالتحاق لكل مادة
+              طريقة الحساب بتتحدد تلقائيًا لكل مادة في شهر بداية الطالب.
             </p>
           </div>
 
           {/* Student Phone */}
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-1.5">
-              هاتف الطالب (اختياري)
+              موبايل الطالب (اختياري)
             </label>
             <input
               type="tel"
+              dir="ltr"
               value={studentPhone}
               onChange={(e) => setStudentPhone(e.target.value)}
               placeholder="مثال: 01012345678"
@@ -385,10 +392,11 @@ export default function NewStudentPage() {
           {/* Guardian Phone */}
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-1.5">
-              هاتف ولي الأمر (اختياري)
+              موبايل ولي الأمر (اختياري)
             </label>
             <input
               type="tel"
+              dir="ltr"
               value={guardianPhone}
               onChange={(e) => setGuardianPhone(e.target.value)}
               placeholder="مثال: 01098765432"
@@ -405,7 +413,7 @@ export default function NewStudentPage() {
               type="text"
               value={guardianName}
               onChange={(e) => setGuardianName(e.target.value)}
-              placeholder="اسم الأب أو ولي الأمر"
+              placeholder="اسم ولي الأمر"
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             />
           </div>
@@ -419,7 +427,7 @@ export default function NewStudentPage() {
               type="text"
               value={school}
               onChange={(e) => setSchool(e.target.value)}
-              placeholder="اسم المدرسة المقيد بها"
+              placeholder="اسم المدرسة"
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             />
           </div>
@@ -433,7 +441,7 @@ export default function NewStudentPage() {
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="أي ملاحظات خاصة بالطالب..."
+              placeholder="اكتب ملاحظاتك هنا..."
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all resize-none"
             ></textarea>
           </div>
@@ -445,31 +453,31 @@ export default function NewStudentPage() {
             type="button"
             onClick={resetForm}
             disabled={isSubmitting}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors disabled:opacity-50"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>إعادة ضبط</span>
+            <span>امسح البيانات</span>
           </button>
           <Link
             href="/students"
-            className="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors text-center"
+            className="inline-flex min-h-11 items-center justify-center px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50 text-sm transition-colors text-center"
           >
             إلغاء
           </Link>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-blue-500/25 transition-all text-sm disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold px-8 py-3 rounded-xl shadow-md shadow-blue-500/20 transition-colors text-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? (
               <>
                 <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                <span>جاري الحفظ...</span>
+                <span>بنحفظ البيانات...</span>
               </>
             ) : (
               <>
                 <UserPlus className="w-5 h-5" />
-                <span>حفظ وتسجيل الطالب</span>
+                <span>احفظ بيانات الطالب</span>
               </>
             )}
           </button>

@@ -19,7 +19,7 @@ export function Alert({
   message,
   onClose,
   className = '',
-  autoDismiss = true,
+  autoDismiss = type === 'success',
   duration = 5000,
 }: AlertProps) {
   const [visible, setVisible] = useState(true);
@@ -63,8 +63,9 @@ export function Alert({
 
   return (
     <div
-      className={`border rounded-xl p-4 flex items-start gap-3 text-sm shadow-xs ${styles[type]} ${className}`}
-      role="alert"
+      className={`flex items-start gap-3 rounded-xl border p-4 text-sm shadow-xs ${styles[type]} ${className}`}
+      role={type === 'error' ? 'alert' : 'status'}
+      aria-live={type === 'error' ? 'assertive' : 'polite'}
     >
       {icons[type]}
       <div className="flex-1">
@@ -74,8 +75,8 @@ export function Alert({
       <button
         onClick={handleClose}
         type="button"
-        className="text-gray-400 hover:text-gray-700 p-1 rounded-lg text-xs cursor-pointer"
-        aria-label="إغلاق"
+        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-base text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        aria-label="اقفل التنبيه"
       >
         ✕
       </button>

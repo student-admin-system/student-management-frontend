@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useProtected } from '@/lib/use-protected';
@@ -17,7 +18,6 @@ import {
   Calendar,
   Receipt,
   Banknote,
-  User,
 } from 'lucide-react';
 
 interface StatementPageMetadata {
@@ -30,7 +30,6 @@ interface StatementPageMetadata {
 interface StatementResponse extends Student {
   chargesPagination: StatementPageMetadata;
   paymentsPagination: StatementPageMetadata;
-  attendancePagination: StatementPageMetadata;
 }
 
 function StatementReportContent() {
@@ -45,14 +44,10 @@ function StatementReportContent() {
   const [student, setStudent] = useState<Student | null>(null);
   const [chargePage, setChargePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
-  const [attendancePage, setAttendancePage] = useState(1);
   const [chargePagination, setChargePagination] = useState<StatementPageMetadata>({
     page: 1, limit: 20, total: 0, totalPages: 1,
   });
   const [paymentPagination, setPaymentPagination] = useState<StatementPageMetadata>({
-    page: 1, limit: 20, total: 0, totalPages: 1,
-  });
-  const [attendancePagination, setAttendancePagination] = useState<StatementPageMetadata>({
     page: 1, limit: 20, total: 0, totalPages: 1,
   });
   const [isLoading, setIsLoading] = useState(false);
@@ -91,7 +86,7 @@ function StatementReportContent() {
 
   const loadStudent = useCallback(async (
     id: string,
-    pages: { chargesPage?: number; paymentsPage?: number; attendancePage?: number } = {}
+    pages: { chargesPage?: number; paymentsPage?: number } = {}
   ) => {
     try {
       setIsLoading(true);
@@ -99,7 +94,6 @@ function StatementReportContent() {
       const nextPages = {
         chargesPage: pages.chargesPage ?? 1,
         paymentsPage: pages.paymentsPage ?? 1,
-        attendancePage: pages.attendancePage ?? 1,
       };
       const params = new URLSearchParams({
         ...Object.fromEntries(Object.entries(nextPages).map(([key, value]) => [key, String(value)])),
@@ -109,10 +103,8 @@ function StatementReportContent() {
       setStudent(data);
       setChargePage(nextPages.chargesPage);
       setPaymentPage(nextPages.paymentsPage);
-      setAttendancePage(nextPages.attendancePage);
       setChargePagination(data.chargesPagination);
       setPaymentPagination(data.paymentsPagination);
-      setAttendancePagination(data.attendancePagination);
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل بيانات كشف حساب الطالب');
     } finally {
@@ -140,7 +132,6 @@ function StatementReportContent() {
       await loadStudent(student.id, {
         chargesPage: chargePage,
         paymentsPage: paymentPage,
-        attendancePage,
       });
     } catch (err) {
       setError(getArabicErrorMessage(err, 'تعذر إعفاء الرسوم'));
@@ -159,21 +150,30 @@ function StatementReportContent() {
       <div className="print:hidden space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-gray-900">كشف حساب طالب</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              عرض مفصل لسجل حضور الطالب ورسومه ومدفوعاته والرصيد المستحق مع إمكانية الطباعة
+            <h1 className="text-2xl font-extrabold text-gray-900">كشف حساب الطالب</h1>
+            <p className="mt-1 text-sm text-gray-500">
+              الرسوم والدفعات والإعفاءات والرصيد المستحق
             </p>
           </div>
 
           {student && (
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-blue-500/20 text-sm transition-all"
-            >
-              <Printer className="w-4 h-4" />
-              <span>طباعة كشف الحساب (PDF)</span>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/reports/attendance?studentId=${student.id}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 hover:bg-gray-50"
+              >
+                <Calendar className="h-4 w-4" />
+                حضور الطالب
+              </Link>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white transition-colors hover:bg-blue-700"
+              >
+                <Printer className="w-4 h-4" />
+                <span>طباعة الكشف</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -182,7 +182,7 @@ function StatementReportContent() {
         {/* Search */}
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
           <label className="block text-xs font-bold text-gray-700">
-            البحث عن طالب لاصدار كشف الحساب
+            دوّر على الطالب
           </label>
           <div className="relative">
             <Search className="w-4 h-4 absolute right-3.5 top-3.5 text-gray-400" />
@@ -190,8 +190,8 @@ function StatementReportContent() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث بالاسم أو رقم الطالب أو الهاتف..."
-              className="w-full pr-10 pl-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 font-medium"
+              placeholder="بالاسم أو رقم الطالب أو الموبايل..."
+              className="min-h-11 w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-4 pr-10 text-sm font-medium outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
@@ -287,21 +287,21 @@ function StatementReportContent() {
           </div>
 
           {/* Financial Summary */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-center">
+          <div className="grid min-w-0 grid-cols-2 gap-3 text-center sm:grid-cols-3 sm:gap-4">
             <div className="p-4 rounded-2xl bg-gray-50 border border-gray-100">
-              <span className="text-xs text-gray-500 block mb-1">إجمالي الرسوم</span>
+              <span className="text-xs text-gray-500 block mb-1">المطلوب</span>
               <span className="text-xl font-black text-gray-900 font-mono">
                 {formatEGP(student.totalCharged ?? 0)}
               </span>
             </div>
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-800">
-              <span className="text-xs text-emerald-600 block mb-1">إجمالي المسدد</span>
+              <span className="text-xs text-emerald-600 block mb-1">المدفوع</span>
               <span className="text-xl font-black text-emerald-700 font-mono">
                 {formatEGP(student.totalPaid ?? 0)}
               </span>
             </div>
             <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 text-rose-800">
-              <span className="text-xs text-rose-600 block mb-1">الرصيد المتبقي (المستحق)</span>
+              <span className="text-xs text-rose-600 block mb-1">الرصيد المتبقي</span>
               <span className="text-xl font-black text-rose-700 font-mono">
                 {formatEGP(student.outstandingBalance ?? 0)}
               </span>
@@ -315,9 +315,46 @@ function StatementReportContent() {
                 <Receipt className="w-4 h-4 text-blue-600" />
                 <span>الرسوم والمستحقات</span>
               </h3>
-              <span className="text-xs text-gray-500">{activeCharges.length} رسم نشط</span>
+              <span className="text-xs text-gray-500">{activeCharges.length} رسم</span>
             </div>
-            <div className="overflow-x-auto">
+              <div className="space-y-2 md:hidden print:hidden">
+                {activeCharges.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-gray-500">مفيش رسوم متسجلة.</p>
+                ) : activeCharges.map((charge) => (
+                  <article key={charge.id} className="min-w-0 rounded-xl border border-gray-200 p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-gray-900">{charge.subjectName || charge.subject?.name || '-'}</p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          <span className="font-mono">{charge.month}</span> · {charge.type === 'SUBSCRIPTION' ? 'اشتراك' : 'حصة'}
+                        </p>
+                      </div>
+                      <strong className="shrink-0 font-mono text-sm text-gray-900">{formatEGP(charge.amount)}</strong>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className={`rounded-full px-2 py-1 text-xs font-bold ${
+                        charge.status === 'PAID'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : charge.status === 'UNPAID'
+                            ? 'bg-rose-50 text-rose-700'
+                            : 'bg-purple-50 text-purple-700'
+                      }`}>
+                        {charge.status === 'PAID' ? 'مدفوع' : charge.status === 'UNPAID' ? 'مستحق' : 'معفى'}
+                      </span>
+                      {charge.status === 'UNPAID' && (
+                        <button
+                          type="button"
+                          onClick={() => setWaiveTarget({ id: charge.id, month: charge.month })}
+                          className="min-h-10 rounded-lg bg-purple-50 px-3 text-xs font-bold text-purple-700"
+                        >
+                          إعفاء
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
@@ -395,12 +432,12 @@ function StatementReportContent() {
             {chargePagination.total > 0 && (
               <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
                 <span className="text-xs text-gray-500">
-                  عرض {(chargePage - 1) * 20 + 1} إلى {Math.min(chargePage * 20, chargePagination.total)} من {chargePagination.total} بنداً
+                  {(chargePage - 1) * 20 + 1}–{Math.min(chargePage * 20, chargePagination.total)} من {chargePagination.total}
                 </span>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={chargePage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage - 1, paymentsPage: paymentPage, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+                  <button type="button" disabled={chargePage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage - 1, paymentsPage: paymentPage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
                   <span className="text-xs font-bold">{chargePage} / {chargePagination.totalPages}</span>
-                  <button type="button" disabled={chargePage >= chargePagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage + 1, paymentsPage: paymentPage, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+                  <button type="button" disabled={chargePage >= chargePagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage + 1, paymentsPage: paymentPage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
                 </div>
               </div>
             )}
@@ -412,7 +449,27 @@ function StatementReportContent() {
               <Banknote className="w-4 h-4 text-emerald-600" />
               <span>المدفوعات المسددة</span>
             </h3>
-            <div className="overflow-x-auto">
+            <div className="space-y-2 md:hidden print:hidden">
+              {!student.paymentGroups || student.paymentGroups.length === 0 ? (
+                <p className="py-4 text-center text-sm text-gray-500">مفيش دفعات متسجلة.</p>
+              ) : student.paymentGroups.map((payment) => (
+                <article key={payment.id} className="min-w-0 rounded-xl border border-gray-200 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-gray-900">{payment.subject?.name || '-'}</p>
+                      <p className="mt-1 font-mono text-xs text-gray-500">{payment.receivedOn}</p>
+                    </div>
+                    <strong className="shrink-0 font-mono text-sm text-emerald-700">{formatEGP(payment.totalAmount)}</strong>
+                  </div>
+                  <span className={`mt-2 inline-flex rounded-full px-2 py-1 text-xs font-bold ${
+                    payment.isVoided ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-700'
+                  }`}>
+                    {payment.isVoided ? 'ملغاة' : 'مؤكدة'}
+                  </span>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
               <thead className="bg-gray-100 text-gray-700 font-bold">
                 <tr>
@@ -455,78 +512,21 @@ function StatementReportContent() {
             {paymentPagination.total > 0 && (
               <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
                 <span className="text-xs text-gray-500">
-                  عرض {(paymentPage - 1) * 20 + 1} إلى {Math.min(paymentPage * 20, paymentPagination.total)} من {paymentPagination.total} دفعة
+                  {(paymentPage - 1) * 20 + 1}–{Math.min(paymentPage * 20, paymentPagination.total)} من {paymentPagination.total}
                 </span>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={paymentPage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage - 1, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+                  <button type="button" disabled={paymentPage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage - 1 })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
                   <span className="text-xs font-bold">{paymentPage} / {paymentPagination.totalPages}</span>
-                  <button type="button" disabled={paymentPage >= paymentPagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage + 1, attendancePage })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+                  <button type="button" disabled={paymentPage >= paymentPagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage + 1 })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Attendance Table */}
-          <div className="space-y-3">
-            <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-purple-600" />
-              <span>سجل الحضور</span>
-            </h3>
-            <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs border border-gray-200 rounded-xl overflow-hidden">
-              <thead className="bg-gray-100 text-gray-700 font-bold">
-                <tr>
-                  <th className="py-2.5 px-2 sm:px-3">تاريخ الحصة</th>
-                  <th className="py-2.5 px-2 sm:px-3 hidden sm:table-cell">المستوى</th>
-                  <th className="py-2.5 px-2 sm:px-3 hidden md:table-cell">المسؤول</th>
-                  <th className="py-2.5 px-2 sm:px-3">الحالة</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {!student.attendances || student.attendances.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-4 text-center text-gray-400">
-                      لا يوجد حضور مسجل
-                    </td>
-                  </tr>
-                ) : (
-                  student.attendances.map((a) => (
-                    <tr key={a.id}>
-                      <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">
-                        {a.lesson?.date}
-                      </td>
-                      <td className="py-2 px-2 sm:px-3 hidden sm:table-cell">{a.lesson?.level?.name || '-'}</td>
-                      <td className="py-2 px-2 sm:px-3 hidden md:table-cell">{a.recordedBy?.name || a.user?.name || '-'}</td>
-                      <td className="py-2 px-2 sm:px-3 font-bold whitespace-nowrap">
-                        {a.isVoided ? (
-                          <span className="text-gray-400 line-through">ملغي</span>
-                        ) : (
-                          <span className="text-green-700">حاضر</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-            </div>
-            {attendancePagination.total > 0 && (
-              <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
-                <span className="text-xs text-gray-500">
-                  عرض {(attendancePage - 1) * 20 + 1} إلى {Math.min(attendancePage * 20, attendancePagination.total)} من {attendancePagination.total} حضوراً
-                </span>
-                <div className="flex items-center gap-2">
-                  <button type="button" disabled={attendancePage <= 1 || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage, attendancePage: attendancePage - 1 })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
-                  <span className="text-xs font-bold">{attendancePage} / {attendancePagination.totalPages}</span>
-                  <button type="button" disabled={attendancePage >= attendancePagination.totalPages || isLoading} onClick={() => student && loadStudent(student.id, { chargesPage: chargePage, paymentsPage: paymentPage, attendancePage: attendancePage + 1 })} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       ) : (
         <div className="bg-white p-12 text-center rounded-2xl border border-gray-200 text-gray-400 text-sm">
-          يرجى البحث واختيار طالب لعرض كشف حسابه المفصل
+          دوّر على الطالب واختاره عشان تعرض كشف حسابه.
         </div>
       )}
       <ConfirmModal

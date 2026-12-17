@@ -10,9 +10,7 @@ import {
   Users,
   CalendarCheck,
   CreditCard,
-  Receipt,
   BookOpen,
-  FolderTree,
   DollarSign,
   FileBarChart,
   Settings,
@@ -73,6 +71,16 @@ export function Navbar() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileMenuOpen]);
+
   // Close menus on route change
   useEffect(() => {
     setAdminMenuOpen(false);
@@ -95,20 +103,20 @@ export function Navbar() {
     pathname.startsWith('/fees');
 
   const navLinkClass = (path: string) => `
-    flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all duration-150
+    flex min-h-11 items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-150
     ${
       isActive(path)
-        ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
-        : 'text-gray-700 hover:text-blue-700 hover:bg-blue-50/70'
+        ? 'bg-blue-700 text-white shadow-sm shadow-blue-900/10'
+        : 'text-gray-700 hover:text-blue-700 hover:bg-blue-50 active:bg-blue-100'
     }
   `;
 
   const dropdownTriggerClass = (active: boolean) => `
-    flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all duration-150
+    flex min-h-11 items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-150
     ${
       active
-        ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
-        : 'text-gray-700 hover:text-blue-700 hover:bg-blue-50/70'
+        ? 'bg-blue-700 text-white shadow-sm shadow-blue-900/10'
+        : 'text-gray-700 hover:text-blue-700 hover:bg-blue-50 active:bg-blue-100'
     }
   `;
 
@@ -326,7 +334,7 @@ export function Navbar() {
                     setAdminMenuOpen(false);
                     setReportsOpen(false);
                   }}
-                  className="flex items-center gap-2.5 p-1.5 sm:px-3 sm:py-1.5 rounded-2xl hover:bg-gray-100/80 transition-all border border-transparent hover:border-gray-200"
+                  className="flex min-h-11 items-center gap-2.5 rounded-2xl border border-transparent p-1.5 transition-colors hover:border-gray-200 hover:bg-gray-100/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3 sm:py-1.5"
                   aria-expanded={userMenuOpen}
                 >
                   <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
@@ -397,9 +405,12 @@ export function Navbar() {
 
             {/* Mobile menu button */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
-              aria-label="القائمة الرئيسية"
+              className="lg:hidden inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-gray-700 transition-colors hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              aria-label={mobileMenuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -409,9 +420,37 @@ export function Navbar() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-gray-200 bg-white/98 backdrop-blur-md px-4 pt-3 pb-6 space-y-4 max-h-[calc(100vh-4rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-150 shadow-2xl">
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button
+            type="button"
+            aria-label="إغلاق القائمة"
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-pointer bg-slate-950/35 backdrop-blur-[1px]"
+          />
+          <div
+            id="mobile-navigation-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="القائمة الرئيسية"
+            className="absolute right-0 top-16 bottom-0 flex w-[min(88vw,24rem)] flex-col overflow-hidden border-l border-gray-200 bg-white shadow-2xl animate-in slide-in-from-right-4 duration-200"
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+              <div>
+                <p className="text-sm font-extrabold text-gray-900">القائمة</p>
+                <p className="mt-0.5 text-xs text-gray-500">اختار الصفحة اللي محتاجها</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                aria-label="إغلاق القائمة"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {user && (
-            <div className="p-3 bg-gradient-to-l from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
                   {user.name.trim().charAt(0) || 'أ'}
@@ -426,7 +465,8 @@ export function Navbar() {
 
               <button
                 onClick={logout}
-                className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-bold bg-white px-3 py-1.5 rounded-xl border border-rose-200 shadow-xs"
+                type="button"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50 active:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>خروج</span>
@@ -434,89 +474,93 @@ export function Navbar() {
             </div>
           )}
 
+          <nav aria-label="روابط الصفحات" className="space-y-4">
           <div className="space-y-1">
-            <div className="text-[11px] font-bold text-gray-400 px-3 py-1">الرئيسية والعمليات</div>
+            <div className="px-3 py-1 text-xs font-bold text-gray-500">الرئيسية والعمليات</div>
 
-            <Link href="/" className={navLinkClass('/')}>
+            <Link href="/" aria-current={isActive('/') ? 'page' : undefined} className={navLinkClass('/')}>
               <LayoutDashboard className="w-4 h-4" />
-              <span>لوحة التحكم الرئيسية</span>
+              <span>الرئيسية</span>
             </Link>
 
-            <Link href="/students" className={navLinkClass('/students')}>
+            <Link href="/students" aria-current={isActive('/students') ? 'page' : undefined} className={navLinkClass('/students')}>
               <Users className="w-4 h-4" />
-              <span>سجل ودليل الطلاب</span>
+              <span>الطلاب</span>
             </Link>
 
-            <Link href="/attendance" className={navLinkClass('/attendance')}>
+            <Link href="/attendance" aria-current={isActive('/attendance') ? 'page' : undefined} className={navLinkClass('/attendance')}>
               <CalendarCheck className="w-4 h-4" />
-              <span>تسجيل الحضور اليومي</span>
+              <span>تسجيل الحضور</span>
             </Link>
 
-            <Link href="/payments" className={navLinkClass('/payments')}>
+            <Link href="/payments" aria-current={isActive('/payments') ? 'page' : undefined} className={navLinkClass('/payments')}>
               <CreditCard className="w-4 h-4" />
-              <span>تسجيل المدفوعات والتحصيل</span>
+              <span>الدفعات</span>
             </Link>
 
-            <Link href="/exams" className={navLinkClass('/exams')}>
+            <Link href="/exams" aria-current={isActive('/exams') ? 'page' : undefined} className={navLinkClass('/exams')}>
               <ClipboardList className="w-4 h-4 text-amber-600" />
               <span>الامتحانات والدرجات</span>
             </Link>
 
             {isAdmin && (
               <>
-                <div className="text-[11px] font-bold text-gray-400 px-3 pt-3 pb-1">
+                <div className="px-3 pt-2 pb-1 text-xs font-bold text-gray-500">
                   الإدارة الأكاديمية والمالية
                 </div>
 
-                <Link href="/subjects" className={navLinkClass('/subjects')}>
+                <Link href="/subjects" aria-current={isActive('/subjects') ? 'page' : undefined} className={navLinkClass('/subjects')}>
                   <BookOpen className="w-4 h-4 text-indigo-600" />
-                  <span>المواد والمستويات التعليمية</span>
+              <span>المواد والمستويات</span>
                 </Link>
 
-                <Link href="/fees" className={navLinkClass('/fees')}>
+                <Link href="/fees" aria-current={isActive('/fees') ? 'page' : undefined} className={navLinkClass('/fees')}>
                   <DollarSign className="w-4 h-4 text-emerald-600" />
                   <span>لائحة المصروفات</span>
                 </Link>
               </>
             )}
 
-            <div className="text-[11px] font-bold text-gray-400 px-3 pt-3 pb-1">التقارير والكشوف</div>
+            <div className="px-3 pt-2 pb-1 text-xs font-bold text-gray-500">التقارير والكشوف</div>
 
-            <Link href="/reports/statement" className={navLinkClass('/reports/statement')}>
+            <Link href="/reports/statement" aria-current={isActive('/reports/statement') ? 'page' : undefined} className={navLinkClass('/reports/statement')}>
               <FileText className="w-4 h-4 text-blue-500" />
               <span>كشف حساب طالب</span>
             </Link>
 
-            <Link href="/reports/attendance" className={navLinkClass('/reports/attendance')}>
+            <Link href="/reports/attendance" aria-current={isActive('/reports/attendance') ? 'page' : undefined} className={navLinkClass('/reports/attendance')}>
               <CalendarCheck className="w-4 h-4 text-emerald-500" />
               <span>تقرير الحضور والغياب</span>
             </Link>
 
-            <Link href="/reports/collections" className={navLinkClass('/reports/collections')}>
+            <Link href="/reports/collections" aria-current={isActive('/reports/collections') ? 'page' : undefined} className={navLinkClass('/reports/collections')}>
               <Wallet className="w-4 h-4 text-amber-500" />
               <span>تحصيلات اليوم</span>
             </Link>
 
             {(isAdmin || isAssistant) && (
-              <Link href="/reports/debtors" className={navLinkClass('/reports/debtors')}>
+              <Link href="/reports/debtors" aria-current={isActive('/reports/debtors') ? 'page' : undefined} className={navLinkClass('/reports/debtors')}>
                 <span className="w-2 h-2 rounded-full bg-rose-500 ml-1"></span>
-                <span>قائمة المدينين (المتأخرات)</span>
+                <span>المديونيات</span>
               </Link>
             )}
 
             {isAdmin && (
               <>
-                <Link href="/reports/financial" className={navLinkClass('/reports/financial')}>
+                <Link href="/reports/financial" aria-current={isActive('/reports/financial') ? 'page' : undefined} className={navLinkClass('/reports/financial')}>
                   <span className="w-2 h-2 rounded-full bg-indigo-500 ml-1"></span>
                   <span>الملخص المالي الشهري</span>
                 </Link>
                 <div className="pt-2"></div>
-                <Link href="/settings" className={navLinkClass('/settings')}>
+                <Link href="/settings" aria-current={isActive('/settings') ? 'page' : undefined} className={navLinkClass('/settings')}>
                   <Settings className="w-4 h-4" />
                   <span>إعدادات النظام</span>
                 </Link>
               </>
             )}
+          </div>
+          </nav>
+            </div>
           </div>
         </div>
       )}

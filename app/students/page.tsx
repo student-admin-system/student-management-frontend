@@ -16,6 +16,7 @@ import { Student, PaginatedResult, Subject, Level, StudentStatus } from '@/lib/t
 import { formatEGP, formatNumber } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
+import { StudentRowsSkeleton } from '@/components/LoadingSkeleton';
 import {
   Search,
   UserPlus,
@@ -270,13 +271,13 @@ export default function StudentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-gray-200/80 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight">سجل الطلاب</h1>
+            <h1 className="text-2xl font-black text-gray-900 tracking-tight">الطلاب</h1>
             <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
               {formatNumber(total)} طالب
             </span>
           </div>
           <p className="text-sm text-gray-500 mt-1">
-            البحث والتصفية وإدارة ملفات الطلاب والمستويات الدراسية والمديونيات
+            دوّر على طالب وافتح ملفه أو راجع موقفه المالي.
           </p>
         </div>
 
@@ -303,59 +304,29 @@ export default function StudentsPage() {
       </div>
 
       {/* Advanced Filters Card */}
-      <div className="bg-white rounded-3xl border border-gray-200/80 shadow-xs p-5 space-y-4">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-          {/* Search Box */}
-          <div className="relative flex-1">
-            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-gray-400">
-              <Search className="w-4 h-4" />
-            </div>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="ابحث بالاسم، برقم الطالب (#12)، أو برقم الهاتف..."
-              className="w-full pr-10 pl-4 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-hidden transition-all font-medium"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setPage(1);
-                }}
-                className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Quick Active Filters Badge and Reset */}
-          {activeFiltersCount > 0 && (
+      <div className="space-y-3 rounded-3xl border border-gray-200/80 bg-white p-4 shadow-xs sm:p-5">
+        {activeFiltersCount > 0 && (
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl transition-colors shrink-0"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-rose-50 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 active:bg-rose-200"
             >
-              <X className="w-3.5 h-3.5" />
-              <span>إعادة ضبط التصفية ({activeFiltersCount})</span>
+              <X className="h-3.5 w-3.5" />
+              <span>امسح الفلاتر ({activeFiltersCount})</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Filter Selectors Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-gray-100">
+        <div className="grid min-w-0 grid-cols-2 gap-3 border-t border-gray-100 pt-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Subject Filter */}
-          <div>
-            <label className="block text-xs font-bold text-gray-600 mb-1">المادة الدراسية</label>
+          <div className="min-w-0">
+            <label className="mb-1 block text-xs font-bold text-gray-600">المادة</label>
             <select
               value={selectedSubjectId}
               onChange={(e) => handleSubjectChange(e.target.value)}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             >
               <option value="">جميع المواد</option>
               {subjects.map((subj) => (
@@ -367,15 +338,15 @@ export default function StudentsPage() {
           </div>
 
           {/* Educational Level Filter */}
-          <div>
-            <label className="block text-xs font-bold text-gray-600 mb-1">المستوى الدراسي</label>
+          <div className="min-w-0">
+            <label className="mb-1 block text-xs font-bold text-gray-600">المستوى</label>
             <select
               value={selectedLevelId}
               onChange={(e) => {
                 setSelectedLevelId(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             >
               <option value="">جميع المستويات</option>
               {availableLevels.map((lvl) => (
@@ -388,36 +359,36 @@ export default function StudentsPage() {
           </div>
 
           {/* Status Filter */}
-          <div>
-            <label className="block text-xs font-bold text-gray-600 mb-1">حالة القيد</label>
+          <div className="min-w-0">
+            <label className="mb-1 block text-xs font-bold text-gray-600">حالة الطالب</label>
             <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value as 'ALL' | StudentStatus);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             >
-              <option value="ALL">جميع الحالات</option>
-              <option value="ACTIVE">الطلاب النشطون فقط</option>
-              <option value="INACTIVE">الطلاب غير النشطين</option>
+              <option value="ALL">كل الطلاب</option>
+              <option value="ACTIVE">نشطين</option>
+              <option value="INACTIVE">غير نشطين</option>
             </select>
           </div>
 
           {/* Debt / Balance Filter */}
-          <div>
-            <label className="block text-xs font-bold text-gray-600 mb-1">الموقف المالي</label>
+          <div className="min-w-0">
+            <label className="mb-1 block text-xs font-bold text-gray-600">السداد</label>
             <select
               value={debtFilter}
               onChange={(e) => {
                 setDebtFilter(e.target.value as 'ALL' | 'DEBT' | 'CLEAR');
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
             >
-              <option value="ALL">الكل (المدينون والخالصون)</option>
-              <option value="DEBT">عليهم مديونيات مستحقة</option>
-              <option value="CLEAR">مسدد بالكامل (لا مديونية)</option>
+              <option value="ALL">كل الطلاب</option>
+              <option value="DEBT">عليهم مبلغ مستحق</option>
+              <option value="CLEAR">مسددين</option>
             </select>
           </div>
         </div>
@@ -426,24 +397,66 @@ export default function StudentsPage() {
       {/* Error Alert */}
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
+      <div className="min-w-0 space-y-2">
+        <label htmlFor="student-search" className="block text-sm font-bold text-gray-700">
+          دوّر في الطلاب
+        </label>
+        <div className="relative">
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400">
+            <Search className="h-4 w-4" />
+          </div>
+          <input
+            id="student-search"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="بالاسم أو رقم الطالب أو الموبايل..."
+            className="min-h-11 w-full rounded-xl border border-gray-200 bg-gray-50/80 py-2.5 pl-11 pr-10 text-sm font-medium outline-hidden transition-all focus:border-transparent focus:bg-white focus:ring-2 focus:ring-blue-600"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setPage(1);
+              }}
+              aria-label="امسح البحث"
+              className="absolute inset-y-0 left-0 flex min-h-11 min-w-11 items-center justify-center text-gray-500 hover:text-gray-900"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Students Data Table Card */}
       <div className="bg-white rounded-3xl border border-gray-200/80 shadow-xs overflow-hidden">
         <div className="divide-y divide-gray-100 md:hidden">
           {isLoading ? (
-            <div className="py-12 text-center text-sm font-semibold text-gray-500">
-              جاري تحميل الطلاب...
-            </div>
+            <StudentRowsSkeleton />
+          ) : error ? (
+            <p className="px-4 py-8 text-center text-sm text-rose-700" role="status">مش قادرين نحمّل الطلاب دلوقتي. جرّب تاني.</p>
           ) : students.length === 0 ? (
             <div className="space-y-3 px-4 py-10 text-center">
-              <p className="text-sm font-bold text-gray-700">لا يوجد طلاب مطابقون</p>
+              <p className="text-sm font-bold text-gray-700">
+                {activeFiltersCount > 0 ? 'مفيش طلاب مطابقين للبحث' : 'لسه مفيش طلاب متسجلين.'}
+              </p>
               {activeFiltersCount > 0 && (
                 <button
                   type="button"
                   onClick={handleResetFilters}
                   className="min-h-11 rounded-xl bg-blue-50 px-4 text-xs font-bold text-blue-700"
                 >
-                  إعادة ضبط الفلاتر
+                  امسح الفلاتر
                 </button>
+              )}
+              {activeFiltersCount === 0 && (
+                <Link href="/students/new" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700">
+                  سجّل أول طالب
+                </Link>
               )}
             </div>
           ) : (
@@ -470,6 +483,9 @@ export default function StudentsPage() {
                           : ''}
                       </span>
                     )}
+                    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${student.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                      {student.status === 'ACTIVE' ? 'نشط' : 'غير نشط'}
+                    </span>
                   </div>
                   <span
                     className={`max-w-28 shrink-0 break-words rounded-lg px-2 py-1 text-center text-[11px] font-bold ${
@@ -499,16 +515,9 @@ export default function StudentsPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="py-16 text-center text-gray-400">
-                    <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                      <span className="text-sm font-semibold text-gray-500">
-                        جاري تحميل وتصفية الطلاب...
-                      </span>
-                    </div>
-                  </td>
-                </tr>
+                <tr><td colSpan={5}><StudentRowsSkeleton mode="table" /></td></tr>
+              ) : error ? (
+                <tr><td colSpan={5} className="py-12 text-center text-sm text-rose-700">مش قادرين نحمّل الطلاب دلوقتي. جرّب تاني.</td></tr>
               ) : students.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-16 text-center text-gray-500">
@@ -516,19 +525,22 @@ export default function StudentsPage() {
                       <div className="w-12 h-12 bg-gray-100 text-gray-400 rounded-2xl flex items-center justify-center">
                         <Users className="w-6 h-6" />
                       </div>
-                      <div className="font-bold text-gray-800 text-base">لا يوجد طلاب مطابقون</div>
-                      <p className="text-xs text-gray-500">
-                        لم يتم العثور على أي طالب يطابق معايير التصفية الحالية. جرّب تعديل كلمات
-                        البحث أو إعادة ضبط الفلاتر.
-                      </p>
+                      <div className="font-bold text-gray-800 text-base">
+                        {activeFiltersCount > 0 ? 'مفيش طلاب مطابقين للبحث' : 'لسه مفيش طلاب متسجلين.'}
+                      </div>
                       {activeFiltersCount > 0 && (
                         <button
                           type="button"
                           onClick={handleResetFilters}
                           className="mt-2 px-4 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-xl text-xs font-bold transition-colors"
                         >
-                          إعادة ضبط كافة الفلاتر
+                          امسح الفلاتر
                         </button>
+                      )}
+                      {activeFiltersCount === 0 && (
+                        <Link href="/students/new" className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700">
+                          سجّل أول طالب
+                        </Link>
                       )}
                     </div>
                   </td>
@@ -639,12 +651,12 @@ export default function StudentsPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-gray-100 bg-gray-50/50">
             <div className="flex items-center gap-3 text-xs text-gray-500 font-medium">
               <span>
-                عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من أصل{' '}
-                <strong className="text-gray-900">{total}</strong> طالب
+                من {(page - 1) * pageSize + 1} لـ {Math.min(page * pageSize, total)} · الإجمالي{' '}
+                <strong className="text-gray-900">{total}</strong>
               </span>
 
-              <div className="flex items-center gap-1 mr-4">
-                <span>لكل صفحة:</span>
+              <label className="flex items-center gap-1">
+                <span>في الصفحة</span>
                 <select
                   value={pageSize}
                   onChange={(e) => {
@@ -658,7 +670,7 @@ export default function StudentsPage() {
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                 </select>
-              </div>
+              </label>
             </div>
 
             {totalPages > 1 && (
@@ -667,7 +679,7 @@ export default function StudentsPage() {
                   type="button"
                   disabled={page <= 1 || isLoading}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-700 text-xs font-bold flex items-center gap-1 transition-all"
+                  className="min-h-11 min-w-11 rounded-xl border border-gray-200 bg-white px-3 hover:bg-gray-50 active:bg-gray-100 disabled:opacity-50 text-gray-700 text-xs font-bold flex items-center justify-center gap-1 transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                   <span>السابق</span>
@@ -681,7 +693,7 @@ export default function StudentsPage() {
                   type="button"
                   disabled={page >= totalPages || isLoading}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-700 text-xs font-bold flex items-center gap-1 transition-all"
+                  className="min-h-11 min-w-11 rounded-xl border border-gray-200 bg-white px-3 hover:bg-gray-50 active:bg-gray-100 disabled:opacity-50 text-gray-700 text-xs font-bold flex items-center justify-center gap-1 transition-colors"
                 >
                   <span>التالي</span>
                   <ChevronLeft className="w-4 h-4" />

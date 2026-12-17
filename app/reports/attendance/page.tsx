@@ -503,7 +503,7 @@ function AttendanceReportContent() {
         <div className="min-w-0 space-y-6">
           {/* Date, Subject/Level, Status & Payment Method Filters */}
           <div className="min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
-            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+            <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 items-end">
               <div className="min-w-0">
                 <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-blue-600" />
@@ -512,6 +512,8 @@ function AttendanceReportContent() {
                 <input
                   type="date"
                   value={date}
+                  lang="ar"
+                  dir="ltr"
                   onChange={(e) => {
                     setDate(e.target.value);
                     setLessonPage(1);
@@ -572,7 +574,7 @@ function AttendanceReportContent() {
               </div>
             </div>
 
-            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end pt-2 border-t border-gray-100">
+            <div className="grid min-w-0 grid-cols-2 gap-3 pt-2 border-t border-gray-100 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 items-end">
               <div className="min-w-0">
                 <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
                   <Filter className="w-4 h-4 text-blue-600" />
@@ -648,7 +650,7 @@ function AttendanceReportContent() {
           </div>
 
           {/* KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4">
             <div className="min-w-0 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-xs text-gray-500 font-medium block truncate">
@@ -722,7 +724,7 @@ function AttendanceReportContent() {
                     lessonRows.map((row) => (
                       <tr key={row.id} className="hover:bg-gray-50/50">
                         <td className="py-3 px-4 font-mono font-bold text-gray-600">
-                          #{formatNumber(row.studentNumber)}
+                          <bdi dir="ltr">#{formatNumber(row.studentNumber)}</bdi>
                         </td>
                         <td className="py-3 px-4 font-semibold text-gray-900">
                           <div className="flex flex-wrap items-center gap-2">
@@ -790,7 +792,7 @@ function AttendanceReportContent() {
                     <div className="flex items-start justify-between gap-2 min-w-0">
                       <div className="min-w-0">
                         <span className="font-mono text-xs font-bold text-gray-500">
-                          #{formatNumber(row.studentNumber)}
+                          <bdi dir="ltr">#{formatNumber(row.studentNumber)}</bdi>
                         </span>
                         <h4 className="font-bold text-sm text-gray-900 break-words">
                           {row.fullName}
@@ -888,7 +890,7 @@ function AttendanceReportContent() {
         /* Student Cumulative Attendance Report View (SRS v2.0) */
         <div className="space-y-6">
           {/* Student Search */}
-          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+          <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
             <label className="block text-sm font-bold text-gray-800">
               اختر الطالب لعرض تقرير الحضور والغياب الشامل
             </label>
@@ -905,7 +907,7 @@ function AttendanceReportContent() {
                   }
                 }}
                 placeholder="ابحث باسم الطالب أو رقمه..."
-                className="w-full pr-12 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 transition-all font-medium"
+                className="min-h-11 w-full min-w-0 pr-12 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 transition-all font-medium"
               />
             </div>
 
@@ -920,20 +922,20 @@ function AttendanceReportContent() {
                     key={stu.id}
                     type="button"
                     onClick={() => handleSelectStudent(stu)}
-                    className="w-full text-right p-3 hover:bg-blue-50/50 flex items-center justify-between text-sm transition-colors cursor-pointer"
+                    className="min-h-11 w-full min-w-0 text-right p-3 hover:bg-blue-50/50 flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="font-mono font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-lg text-xs">
-                        #{stu.studentNumber}
+                        <bdi dir="ltr">#{formatNumber(stu.studentNumber)}</bdi>
                       </span>
-                      <span className="font-bold text-gray-900">{stu.fullName}</span>
+                      <span className="min-w-0 break-words font-bold text-gray-900">{stu.fullName}</span>
                       {stu.combination && (
                         <span className="text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                           {stu.combination}
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-blue-600 font-bold">عرض التقرير ←</span>
+                    <span className="shrink-0 text-xs text-blue-600 font-bold">عرض التقرير ←</span>
                   </button>
                 ))}
               </div>
@@ -948,7 +950,7 @@ function AttendanceReportContent() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono bg-white/20 px-2.5 py-0.5 rounded-lg text-xs">
-                      #{studentReport.student.studentNumber}
+                      <bdi dir="ltr">#{formatNumber(studentReport.student.studentNumber)}</bdi>
                     </span>
                     <h2 className="text-xl font-bold">{studentReport.student.fullName}</h2>
                     {studentReport.student.deletedAt && (
@@ -977,24 +979,24 @@ function AttendanceReportContent() {
               </div>
 
               {/* Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-gray-500 font-bold">إجمالي الحصص المنعقدة:</span>
-                  <div className="text-2xl font-black text-gray-900 font-mono mt-1">
+                  <div className="mt-1 break-words text-xl font-black text-gray-900 font-mono sm:text-2xl">
                     {monthlyStudentAttendanceSummary.totalHeld} حصة
                   </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-emerald-700 font-bold">عدد مرات الحضور:</span>
-                  <div className="text-2xl font-black text-emerald-600 font-mono mt-1">
+                  <div className="mt-1 break-words text-xl font-black text-emerald-600 font-mono sm:text-2xl">
                     {monthlyStudentAttendanceSummary.totalAttended} مرة
                   </div>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-rose-700 font-bold">عدد مرات الغياب:</span>
-                  <div className="text-2xl font-black text-rose-600 font-mono mt-1">
+                  <div className="mt-1 break-words text-xl font-black text-rose-600 font-mono sm:text-2xl">
                     {monthlyStudentAttendanceSummary.totalAbsent} مرة
                   </div>
                 </div>
@@ -1007,8 +1009,8 @@ function AttendanceReportContent() {
                     <CalendarCheck className="w-4 h-4 text-blue-600" />
                     <span>سجل حضور الطالب للشهر</span>
                   </h3>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                  <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-gray-600 sm:flex-row sm:items-center">
                       <span>الشهر</span>
                       <input
                         type="month"
@@ -1026,11 +1028,13 @@ function AttendanceReportContent() {
                             });
                           }
                         }}
-                        className="min-h-11 rounded-lg border border-gray-200 bg-white px-2 text-xs"
+                        lang="ar"
+                        dir="ltr"
+                        className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-200 bg-white px-2 text-xs sm:w-auto"
                         aria-label="تصفية تقرير الحضور حسب الشهر"
                       />
                     </label>
-                    <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-gray-600 sm:flex-row sm:items-center">
                       <span>المادة</span>
                       <select
                         value={studentReportSubjectId}
@@ -1047,7 +1051,7 @@ function AttendanceReportContent() {
                             });
                           }
                         }}
-                        className="min-h-11 max-w-48 rounded-lg border border-gray-200 bg-white px-2 text-xs"
+                        className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-200 bg-white px-2 text-xs sm:w-auto sm:max-w-48"
                         aria-label="تصفية تقرير الحضور حسب المادة"
                       >
                         <option value="">كل المواد</option>

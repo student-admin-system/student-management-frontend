@@ -9,6 +9,7 @@ import { Level, Student, Attendance, Subject } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import {
   CalendarCheck,
   Search,
@@ -119,7 +120,7 @@ export default function AttendancePage() {
         setSubjects((subjectList || []).filter((subject) => subject.isActive));
         setLevels(levelList || []);
       } catch {
-        setError('تعذر تحميل بيانات المواد والمستويات');
+        setError('مش قادرين نحمّل المواد والمستويات. جرّب تاني.');
       } finally {
         setIsLoadingStructure(false);
       }
@@ -128,20 +129,24 @@ export default function AttendancePage() {
   }, []);
 
   const availableLevels = useMemo(
-    () =>
-      levels.filter((level) =>
-        (level.subjects || []).some(
-          (subject) => subject.id === subjectId && subject.isOffered && subject.isActive
-        )
-      ),
-    [levels, subjectId]
+    () => levels.filter((level) => level.isActive),
+    [levels]
   );
+  const availableSubjects = useMemo(() => {
+    const selectedLevel = levels.find((level) => level.id === levelId);
+    if (!selectedLevel) return [];
+    const offeredSubjectIds = new Set(
+      (selectedLevel.subjects || [])
+        .filter((subject) => subject.isOffered && subject.isActive)
+        .map((subject) => subject.id)
+    );
+    return subjects.filter((subject) => offeredSubjectIds.has(subject.id));
+  }, [levels, levelId, subjects]);
 
   const hasSelection = Boolean(subjectId && levelId);
 
   const handleSubjectChange = (value: string) => {
     setSubjectId(value);
-    setLevelId('');
     setSearchQuery('');
     setSearchResults([]);
     setEffectiveFee(null);
@@ -157,6 +162,7 @@ export default function AttendancePage() {
 
   const handleLevelChange = (value: string) => {
     setLevelId(value);
+    setSubjectId('');
     setSearchQuery('');
     setSearchResults([]);
     setEffectiveFee(null);
@@ -294,7 +300,7 @@ export default function AttendancePage() {
     billingAction: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION' = 'PAY_PER_LESSON'
   ) => {
     if (!subjectId || !levelId || !date) {
-      setError('يرجى اختيار المادة الدراسية والمستوى والتاريخ أولاً');
+      setError('اختار المادة والمستوى والتاريخ الأول.');
       return;
     }
 
@@ -357,27 +363,27 @@ export default function AttendancePage() {
       setSearchPage(1);
 
       // Extract clear feedback message based on billing result
-      let billingInfo = 'تم تسجيل الحضور بنجاح';
+      let billingInfo = 'اتسجل الحضور.';
       let isPaid = false;
 
       if (res.billingResult === 'CHARGE_CREATED_AND_PAID') {
         const amt = res.charge?.amount || effectiveFee?.perLessonFee || '';
-        billingInfo = `تم تسجيل الحضور وسداد رسوم الحصة فورياً (${formatEGP(amt)})`;
+        billingInfo = `اتسجل الحضور واتدفعت رسوم الحصة (${formatEGP(amt)}).`;
         isPaid = true;
       } else if (res.billingResult === 'SUBSCRIPTION_PAID') {
         const amt = res.charge?.amount || effectiveFee?.subscriptionFee || '';
-        billingInfo = `تم تثبيت نظام الاشتراك الشهري وسداد الاشتراك بالكامل (${formatEGP(amt)})`;
+        billingInfo = `اتفعّل الاشتراك الشهري واتدفع (${formatEGP(amt)}).`;
         isPaid = true;
       } else if (res.billingResult === 'SUBSCRIPTION_UNPAID') {
         const amt = res.charge?.amount || effectiveFee?.subscriptionFee || '';
-        billingInfo = `تم تسجيل الحضور وتثبيت اشتراك شهري آجل بقيمة ${formatEGP(amt)} دون تسجيل دفعة`;
+        billingInfo = `اتسجل الحضور والاشتراك الشهري مستحق (${formatEGP(amt)}).`;
         isPaid = false;
       } else if (res.billingResult === 'CHARGE_CREATED') {
         const amt = res.charge?.amount || effectiveFee?.perLessonFee || '';
-        billingInfo = `تم تسجيل الحضور بنظام الحصة - رسم الحصة مستحق لاحقاً (${formatEGP(amt)})`;
+        billingInfo = `اتسجل الحضور ورسوم الحصة مستحقة (${formatEGP(amt)}).`;
         isPaid = false;
       } else if (res.billingResult === 'SUBSCRIPTION_COVERED') {
-        billingInfo = 'مغطى بالاشتراك الشهري للطالب (حضور مباشر بدون رسوم إضافية)';
+        billingInfo = 'الحضور مغطى بالاشتراك الشهري، من غير رسوم إضافية.';
         isPaid = true;
       }
 
@@ -392,7 +398,7 @@ export default function AttendancePage() {
       // Best-effort sync only after immediate feedback and local reconciliation.
       void fetchLessonAttendance({ recordedPage: 1, absentPage: 1 });
     } catch (err: any) {
-      setError(getArabicErrorMessage(err, 'تعذر تسجيل الحضور'));
+      setError(getArabicErrorMessage(err, 'مش قادرين نسجّل الحضور. جرّب تاني.'));
     } finally {
       recordInFlight.current = false;
       setSubmittingStudentId(null);
@@ -411,7 +417,7 @@ export default function AttendancePage() {
       await fetchLessonAttendance({ recordedPage: 1, absentPage: 1 });
       setVoidAttendanceTarget(null);
     } catch (err: any) {
-      setError(getArabicErrorMessage(err, 'تعذر إلغاء الحضور'));
+      setError(getArabicErrorMessage(err, 'مش قادرين نلغي الحضور. جرّب تاني.'));
     } finally {
       setIsVoiding(false);
     }
@@ -428,7 +434,7 @@ export default function AttendancePage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-              تسجيل الحضور اليومي
+              تسجيل الحضور
             </h1>
             {lessonNumber && (
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black">
@@ -438,12 +444,12 @@ export default function AttendancePage() {
             )}
           </div>
           <p className="text-sm text-gray-500 mt-1">
-            حدد التاريخ والمستوى الدراسي، ثم ابحث بالاسم أو الرقم لتسجيل حضور وسداد الطلاب فوراً
+            اختار اليوم والمادة والمستوى، وبعدها دوّر على الطالب وسجّل حضوره.
           </p>
         </div>
 
         {effectiveFee && (
-          <div className="inline-flex items-center gap-3 bg-blue-50 border border-blue-200/80 px-4 py-2 rounded-2xl text-xs font-semibold text-blue-900 self-start sm:self-auto">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-blue-200/80 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900 self-start sm:self-auto">
             <span>
               سعر الحصة: <strong className="text-sm text-blue-700 font-extrabold">{formatEGP(effectiveFee.perLessonFee)}</strong>
             </span>
@@ -458,9 +464,9 @@ export default function AttendancePage() {
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* Lesson Selector Bar (SRS v2.0: Subject + Level + Date, No Groups) */}
-      <div className="bg-white p-5 rounded-3xl border border-gray-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
+      <div className="grid min-w-0 grid-cols-2 items-end gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-xs sm:gap-4 sm:p-5 xl:grid-cols-4">
         {/* Date */}
-        <div className="min-w-0">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
             <Calendar className="w-4 h-4 text-blue-600" />
             <span>تاريخ الحصة</span>
@@ -474,30 +480,8 @@ export default function AttendancePage() {
               setRecordedPage(1);
               setAbsentPage(1);
             }}
-            className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
+            className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
           />
-          <p className="mt-1 text-xs text-gray-500">يمكن تسجيل الحضور لأي تاريخ سابق؛ لا يمكن اختيار تاريخ مستقبلي.</p>
-        </div>
-
-        {/* Subject */}
-        <div className="min-w-0">
-          <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
-            <BookOpen className="w-4 h-4 text-blue-600" />
-            <span>المادة الدراسية</span>
-          </label>
-          <select
-            value={subjectId}
-            onChange={(e) => handleSubjectChange(e.target.value)}
-            disabled={isLoadingStructure}
-            className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:opacity-50"
-          >
-            <option value="">اختر المادة الدراسية</option>
-            {subjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
-          </select>
         </div>
 
         {/* Level */}
@@ -509,31 +493,46 @@ export default function AttendancePage() {
           <select
             value={levelId}
             onChange={(e) => handleLevelChange(e.target.value)}
-            disabled={isLoadingStructure || !subjectId || availableLevels.length === 0}
-            className="w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:opacity-50"
+            disabled={isLoadingStructure}
+            className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <option value="">
-              {subjectId ? 'اختر المستوى الدراسي' : 'اختر المادة أولاً'}
-            </option>
+            <option value="">اختار المستوى</option>
             {availableLevels.map((level) => (
-              <option key={level.id} value={level.id}>
-                {level.name}
-              </option>
+              <option key={level.id} value={level.id}>{level.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Subject */}
+        <div className="min-w-0">
+          <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4 text-blue-600" />
+            <span>المادة الدراسية</span>
+          </label>
+          <select
+            value={subjectId}
+            onChange={(e) => handleSubjectChange(e.target.value)}
+            disabled={isLoadingStructure || !levelId || availableSubjects.length === 0}
+            className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="">{levelId ? 'اختار المادة' : 'اختار المستوى الأول'}</option>
+            {availableSubjects.map((subject) => (
+              <option key={subject.id} value={subject.id}>{subject.name}</option>
             ))}
           </select>
         </div>
 
         {/* Lesson Summary Card */}
-        <div className="min-w-0 bg-gradient-to-r from-blue-50 to-indigo-50/50 p-3 rounded-2xl border border-blue-100 flex items-center justify-between gap-2">
+        <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50/50 p-3 sm:col-span-1">
           <div className="min-w-0">
             <div className="text-[11px] font-bold text-blue-600">الحصة الحالية</div>
             <div className="text-sm font-black text-gray-900 mt-0.5 break-words">
-              {selectedLevel ? `${selectedSubjectName} - ${selectedLevel.name}` : 'لم يتم اختيار المستوى'}
+              {selectedLevel ? `${selectedLevel.name} - ${selectedSubjectName}` : 'اختار المستوى والمادة'}
             </div>
           </div>
           <div className="text-left shrink-0">
             <span className="px-3 py-1 rounded-xl bg-white text-blue-700 font-black text-xs shadow-2xs border border-blue-200">
-              {lessonNumber ? `حصة #${lessonNumber}` : 'درس جديد'}
+              {lessonNumber ? `حصة #${lessonNumber}` : 'حصة جديدة'}
             </span>
           </div>
         </div>
@@ -560,7 +559,7 @@ export default function AttendancePage() {
                 {latestResult.paid && (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800 text-xs font-extrabold flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
-                    <span>تم السداد فورياً</span>
+                    <span>اتدفع فورًا</span>
                   </span>
                 )}
                 {latestResult.lessonNumber && (
@@ -577,7 +576,7 @@ export default function AttendancePage() {
           <button
             type="button"
             onClick={() => setLatestResult(null)}
-            className="text-xs font-bold px-3 py-1 bg-white/80 hover:bg-white rounded-lg shadow-2xs transition-all cursor-pointer"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg bg-white/80 px-3 text-xs font-bold transition-colors hover:bg-white active:bg-gray-100"
           >
             إغلاق
           </button>
@@ -585,25 +584,13 @@ export default function AttendancePage() {
       )}
 
       {/* Search and Streamlined Attendance Section */}
-      <div className="bg-white rounded-3xl border border-gray-200/80 shadow-xs p-6 space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-4 sm:rounded-3xl sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
             <UserCheck className="w-5 h-5 text-blue-600" />
             <span>البحث وتسجيل حضور الطالب</span>
           </h2>
-          <div className="text-xs text-gray-500">
-            اكتب رقم الطالب أو اسمه باللغة العربية للبحث الفوري
-          </div>
         </div>
-
-        {!hasSelection && (
-          <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl text-blue-900 text-sm font-bold flex items-start gap-2">
-            <AlertCircle className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-            <span>
-              يرجى اختيار المادة الدراسية والمستوى أولاً قبل البحث عن الطلاب أو تسجيل الحضور.
-            </span>
-          </div>
-        )}
 
         <div className="relative min-w-0">
           <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-gray-400">
@@ -617,21 +604,24 @@ export default function AttendancePage() {
               setSearchQuery(e.target.value);
               setSearchPage(1);
             }}
-            placeholder={!hasSelection ? 'اختر المادة والمستوى أولاً لتفعيل البحث' : 'ابحث برقم الطالب أو اسمه لتسجيل الحضور...'}
+            placeholder={!hasSelection ? 'اختار المادة والمستوى الأول' : 'دوّر باسم الطالب أو رقمه...'}
             className={`w-full max-w-full pr-12 pl-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-base font-medium focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all shadow-inner ${!hasSelection ? 'opacity-50 cursor-not-allowed' : ''}`}
           />
         </div>
 
         {/* Search Results Dropdown/List with Streamlined v2.0 Billing Badges & Actions */}
         {isSearching && (
-          <div className="py-4 text-center text-xs text-gray-500 animate-pulse">
-            جاري البحث عن الطلاب المطابقين...
+          <div className="space-y-3 rounded-xl border border-gray-100 p-4" role="status" aria-label="بندور على الطالب...">
+            <span className="sr-only">بندور على الطالب...</span>
+            <SkeletonBlock className="h-4 w-2/3" />
+            <SkeletonBlock className="h-12 w-full" />
+            <SkeletonBlock className="h-12 w-full" />
           </div>
         )}
 
         {searchQuery.trim() && !isSearching && searchResults.length === 0 && (
           <div className="py-6 text-center text-sm text-gray-500 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-            لم يتم العثور على طالب نشط في هذا المستوى بهذا الاسم أو الرقم
+            مفيش طالب نشط مطابق للاسم أو الرقم ده.
           </div>
         )}
 
@@ -679,14 +669,14 @@ export default function AttendancePage() {
                         )}
                         {isUnconfirmed && (
                           <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200">
-                            أول حضور للشهر
+                            أول حضور الشهر ده
                           </span>
                         )}
                       </div>
                       <div className="text-xs text-gray-500 font-medium mt-1 flex flex-wrap items-center gap-3">
                         {stu.outstandingBalance !== undefined && Number(stu.outstandingBalance) > 0 && (
                           <span className="text-rose-600 font-bold">
-                            متأخرات: {formatEGP(stu.outstandingBalance)}
+                            عليه: {formatEGP(stu.outstandingBalance)}
                           </span>
                         )}
                       </div>
@@ -706,10 +696,10 @@ export default function AttendancePage() {
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <UserCheck className="w-4 h-4" />
-                        <span>{isSubmitting ? 'جاري التسجيل...' : 'تسجيل الحضور (اشتراك)'}</span>
+                        <span>{isSubmitting ? 'بنسجّل...' : 'سجّل الحضور'}</span>
                       </button>
                     ) : isPerLesson ? (
                       /* Confirmed Per-Lesson: Pay Now (Default) or Attend Unpaid */
@@ -807,7 +797,7 @@ export default function AttendancePage() {
                     type="button"
                     disabled={searchPage <= 1 || isSearching}
                     onClick={() => setSearchPage((current) => Math.max(1, current - 1))}
-                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     السابق
                   </button>
@@ -815,7 +805,7 @@ export default function AttendancePage() {
                     type="button"
                     disabled={searchPage >= searchTotalPages || isSearching}
                     onClick={() => setSearchPage((current) => Math.min(searchTotalPages, current + 1))}
-                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     التالي
                   </button>
@@ -833,34 +823,34 @@ export default function AttendancePage() {
             <button
               type="button"
               onClick={() => setActiveTab('recorded')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'recorded'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
               <CalendarCheck className="w-4 h-4" />
-              <span>الطلاب المسجلين بالدرس ({recordedTotal})</span>
+              <span>اتسجل حضورهم ({recordedTotal})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('absent')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'absent'
                   ? 'bg-amber-600 text-white shadow-xs'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
               <UserX className="w-4 h-4" />
-              <span>طلاب لم يحضروا بعد ({absentTotal})</span>
+              <span>لسه ما اتسجلش ({absentTotal})</span>
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => fetchLessonAttendance()}
-            className="text-xs text-blue-600 hover:underline font-bold self-end sm:self-auto cursor-pointer"
+            className="min-h-11 rounded-lg px-3 text-xs text-blue-700 hover:bg-blue-50 active:bg-blue-100 font-bold self-end sm:self-auto cursor-pointer"
           >
             تحديث القائمة
           </button>
@@ -882,14 +872,19 @@ export default function AttendancePage() {
               <tbody className="divide-y divide-gray-100">
                 {isLoadingRecorded ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-gray-400">
-                      جاري تحميل الحضور...
+                    <td colSpan={5}>
+                      <div className="space-y-3 p-4" role="status" aria-label="بنحمّل الحضور...">
+                        <span className="sr-only">بنحمّل الحضور...</span>
+                        <SkeletonBlock className="h-10 w-full" />
+                        <SkeletonBlock className="h-10 w-full" />
+                        <SkeletonBlock className="h-10 w-full" />
+                      </div>
                     </td>
                   </tr>
                 ) : recordedList.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-gray-400">
-                      لم يتم تسجيل أي طالب بعد في هذا الدرس والتاريخ
+                      لسه مفيش حضور متسجل للحصة دي.
                     </td>
                   </tr>
                 ) : (
@@ -941,7 +936,7 @@ export default function AttendancePage() {
                                 hasPerLessonCharge: !!perLessonCharge,
                               });
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition-colors cursor-pointer"
+                            className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-rose-50 px-3 text-rose-700 hover:bg-rose-100 active:bg-rose-200 text-xs font-bold transition-colors cursor-pointer"
                             title="إلغاء الحضور (نفس اليوم للقائم بالتسجيل، أو في أي وقت للمدير)"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -958,10 +953,12 @@ export default function AttendancePage() {
 
             <div className="md:hidden p-3 space-y-2">
               {isLoadingRecorded ? (
-                <p className="py-8 text-center text-sm text-gray-400">جاري تحميل الحضور...</p>
+                <div className="space-y-2" role="status" aria-label="بنحمّل الحضور...">
+                  {Array.from({ length: 4 }, (_, index) => <SkeletonBlock key={index} className="h-20 w-full" />)}
+                </div>
               ) : recordedList.length === 0 ? (
                 <p className="py-8 text-center text-sm text-gray-400">
-                  لم يتم تسجيل أي طالب بعد في هذا الدرس والتاريخ
+                  لسه مفيش حضور متسجل للحصة دي.
                 </p>
               ) : (
                 recordedList.map((att) => (
@@ -1030,7 +1027,7 @@ export default function AttendancePage() {
                     type="button"
                     disabled={recordedPage <= 1 || isLoadingRecorded}
                     onClick={() => setRecordedPage((current) => Math.max(1, current - 1))}
-                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     السابق
                   </button>
@@ -1039,7 +1036,7 @@ export default function AttendancePage() {
                     type="button"
                     disabled={recordedPage >= recordedTotalPages || isLoadingRecorded}
                     onClick={() => setRecordedPage((current) => Math.min(recordedTotalPages, current + 1))}
-                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     التالي
                   </button>
@@ -1049,20 +1046,21 @@ export default function AttendancePage() {
           </>
         ) : (
           /* Absent List Tab */
-          <div className="p-4 sm:p-6 space-y-3">
-            <p className="text-xs text-gray-500">
-              قائمة الطلاب النشطين المسجلين في هذا المستوى ولم يتم تسجيل حضورهم في هذا الدرس بعد:
-            </p>
-            {absentList.length === 0 ? (
-              <div className="py-8 text-center text-sm text-gray-400">
-                جميع الطلاب المقيدين في هذا المستوى حضروا الدرس!
+          <div className="p-3 sm:p-5 space-y-3">
+            {isLoadingRecorded ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3" role="status" aria-label="بنحمّل قائمة الطلاب...">
+                {Array.from({ length: 6 }, (_, index) => <SkeletonBlock key={index} className="h-28 w-full" />)}
+              </div>
+            ) : absentList.length === 0 ? (
+              <div className="py-8 text-center text-sm text-gray-500">
+                كل الطلاب اتسجل حضورهم في الحصة دي.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                 {absentList.map((stu) => (
                   <div
                     key={stu.id}
-                    className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl space-y-2"
+                    className="min-w-0 p-3 bg-gray-50 border border-gray-200/70 rounded-xl space-y-2"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2">
                       <span className="shrink-0 font-mono text-xs font-bold text-gray-500">
@@ -1077,19 +1075,19 @@ export default function AttendancePage() {
                     {stu.monthlyBillingState?.isConfirmed && stu.monthlyBillingState.method === 'SUBSCRIPTION' ? (
                       <button type="button" disabled={submittingStudentId === stu.id}
                         onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
-                        className="min-h-11 w-full rounded-lg bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                        className="min-h-11 w-full rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
                         تسجيل الحضور (اشتراك شهري)
                       </button>
                     ) : (
                       <div className="grid grid-cols-2 gap-2">
                         <button type="button" disabled={submittingStudentId === stu.id}
                           onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
-                          className="min-h-12 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                          className="min-h-12 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
                           دفع الحصة الآن ({formatEGP(effectiveFee?.perLessonFee)})
                         </button>
                         <button type="button" disabled={submittingStudentId === stu.id}
                           onClick={() => handleRecord(stu.id, stu.fullName, 'ATTEND_UNPAID')}
-                          className="min-h-12 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+                          className="min-h-12 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100 active:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50">
                           حضور آجل
                         </button>
                         {!stu.monthlyBillingState?.isConfirmed && (stu.hasWaivedSubscriptionCharge ? (
@@ -1100,12 +1098,12 @@ export default function AttendancePage() {
                           <>
                             <button type="button" disabled={submittingStudentId === stu.id}
                               onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_SUBSCRIPTION')}
-                              className="min-h-12 rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
+                              className="min-h-12 rounded-lg bg-indigo-600 px-2 py-1 text-xs font-bold text-white hover:bg-indigo-700 active:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">
                               دفع الاشتراك الشهري ({formatEGP(effectiveFee?.subscriptionFee)})
                             </button>
                             <button type="button" disabled={submittingStudentId === stu.id}
                               onClick={() => handleRecord(stu.id, stu.fullName, 'DEFER_SUBSCRIPTION')}
-                              className="min-h-12 rounded-lg border border-amber-200 bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-200 disabled:opacity-50">
+                              className="min-h-12 rounded-lg border border-amber-200 bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900 hover:bg-amber-200 active:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50">
                               اشتراك شهري آجل ({formatEGP(effectiveFee?.subscriptionFee)})
                             </button>
                           </>
@@ -1126,7 +1124,7 @@ export default function AttendancePage() {
                     type="button"
                     disabled={absentPage <= 1 || isLoadingRecorded}
                     onClick={() => setAbsentPage((current) => Math.max(1, current - 1))}
-                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     السابق
                   </button>
@@ -1135,7 +1133,7 @@ export default function AttendancePage() {
                     type="button"
                     disabled={absentPage >= absentTotalPages || isLoadingRecorded}
                     onClick={() => setAbsentPage((current) => Math.min(absentTotalPages, current + 1))}
-                    className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50"
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     التالي
                   </button>
@@ -1149,15 +1147,15 @@ export default function AttendancePage() {
       {/* Void Attendance Modal */}
       <ConfirmModal
         isOpen={!!voidAttendanceTarget}
-        title="تأكيد إلغاء الحضور"
+        title="إلغاء الحضور؟"
         message={
           voidAttendanceTarget?.hasPaidPerLesson
-            ? 'هذا الدرس مسدد. عند التأكيد سيتم إلغاء الحضور وإلغاء رسم الحصة وإبطال الدفعة أو الدفعات المرتبطة به ذرياً؛ ولن يبقى أي دين عن هذه الحصة.'
+            ? 'الحصة دي مدفوعة. لو ألغيت الحضور، هيتلغى رسم الحصة والدفعات المرتبطة بيه مع بعض، ومش هيفضل دين عليها.'
             : voidAttendanceTarget?.hasPerLessonCharge
-              ? 'سيتم إلغاء الحضور وإلغاء رسم الحصة غير المسدد المرتبط به حتى لا يبقى أي دين عن هذه الحصة.'
-              : 'هل أنت متأكد من إلغاء هذا الحضور؟ ستبقى رسوم الاشتراك الشهري كما هي. يمكن للمساعد إلغاء الحضور الذي سجله بنفسه في نفس اليوم بتوقيت القاهرة فقط.'
+              ? 'لو ألغيت الحضور، هيتلغى رسم الحصة غير المسدد المرتبط بيه، ومش هيفضل دين عليها.'
+              : 'لو ألغيت الحضور، رسوم الاشتراك الشهري هتفضل زي ما هي. المساعد يقدر يلغي الحضور اللي سجّله بنفسه في نفس اليوم بتوقيت القاهرة.'
         }
-        confirmText="نعم، قم بالإلغاء"
+        confirmText="أيوه، ألغِ الحضور"
         cancelText="تراجع"
         isDanger={true}
         isLoading={isVoiding}

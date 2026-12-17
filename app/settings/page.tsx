@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { User } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { getArabicErrorMessage } from '@/lib/errors';
 import {
   Settings,
   Store,
@@ -76,8 +77,8 @@ export default function SettingsPage() {
         setBusinessName(settingsData.businessName);
       }
       setUsers(usersData || []);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل الإعدادات والمستخدمين');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين نحمّل الإعدادات وحسابات المساعدين'));
     } finally {
       setIsLoadingUsers(false);
     }
@@ -88,14 +89,14 @@ export default function SettingsPage() {
   }, [loadData]);
 
   const renderUserActions = (u: User) => (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => {
           setEditNameTargetUser(u);
           setEditNameVal(u.name);
         }}
-        className="inline-flex min-h-9 items-center gap-1 text-xs text-blue-700 hover:text-blue-900 font-bold px-2 py-1 bg-blue-50 rounded-lg hover:bg-blue-100"
+        className="inline-flex min-h-11 items-center gap-1 text-xs text-blue-700 hover:text-blue-900 font-bold px-2 py-1 bg-blue-50 rounded-lg hover:bg-blue-100"
         title="تعديل الاسم"
       >
         <Pencil className="w-3.5 h-3.5" />
@@ -109,25 +110,27 @@ export default function SettingsPage() {
               setResetTargetUser(u);
               setResetPasswordVal('');
             }}
-            className="inline-flex min-h-9 items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-bold px-2 py-1 bg-amber-50 rounded-lg hover:bg-amber-100"
+            className="inline-flex min-h-11 items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-bold px-2 py-1 bg-amber-50 rounded-lg hover:bg-amber-100"
             title="إعادة تعيين كلمة المرور"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>كلمة المرور</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setToggleTargetUser(u)}
-            className={`inline-flex min-h-9 items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${
-              u.isActive
-                ? 'text-red-700 hover:text-red-900 bg-red-50 hover:bg-red-100'
-                : 'text-green-700 hover:text-green-900 bg-green-50 hover:bg-green-100'
-            }`}
-            title={u.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}
-          >
-            <Power className="w-3.5 h-3.5" />
-            <span>{u.isActive ? 'تعطيل' : 'تفعيل'}</span>
-          </button>
+          <div className="flex items-center border-r border-gray-200 pr-2">
+            <button
+              type="button"
+              onClick={() => setToggleTargetUser(u)}
+              className={`inline-flex min-h-11 items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${
+                u.isActive
+                  ? 'text-red-700 hover:text-red-900 bg-red-50 hover:bg-red-100'
+                  : 'text-green-700 hover:text-green-900 bg-green-50 hover:bg-green-100'
+              }`}
+              title={u.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}
+            >
+              <Power className="w-3.5 h-3.5" />
+              <span>{u.isActive ? 'تعطيل' : 'تفعيل'}</span>
+            </button>
+          </div>
         </>
       )}
     </div>
@@ -151,8 +154,8 @@ export default function SettingsPage() {
       await refreshUser();
       setSuccess('تم حفظ اسم المعلم / المركز بنجاح وتحديث بيانات لوحة التحكم');
       loadData();
-    } catch (err: any) {
-      setError(err?.message || 'تعذر حفظ الإعدادات');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين نحفظ اسم المعلم أو المركز'));
     } finally {
       setIsSavingSettings(false);
     }
@@ -179,8 +182,8 @@ export default function SettingsPage() {
       setEditNameTargetUser(null);
       setEditNameVal('');
       loadData();
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تعديل الاسم');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين نعدّل الاسم'));
     } finally {
       setIsEditingName(false);
     }
@@ -204,8 +207,8 @@ export default function SettingsPage() {
       setNewPassword('');
       setNewName('');
       loadData();
-    } catch (err: any) {
-      setError(err?.message || 'تعذر إنشاء الحساب');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين ننشئ حساب المساعد'));
     } finally {
       setIsCreating(false);
     }
@@ -227,8 +230,8 @@ export default function SettingsPage() {
       );
       setToggleTargetUser(null);
       loadData();
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تغيير حالة الحساب');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين نغيّر حالة الحساب'));
     } finally {
       setIsTogglingUser(false);
     }
@@ -247,8 +250,8 @@ export default function SettingsPage() {
       setSuccess(`تم إعادة تعيين كلمة مرور ${resetTargetUser.name} بنجاح`);
       setResetTargetUser(null);
       setResetPasswordVal('');
-    } catch (err: any) {
-      setError(err?.message || 'تعذر إعادة تعيين كلمة المرور');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين نغيّر كلمة المرور'));
     } finally {
       setIsResetting(false);
     }
@@ -269,15 +272,15 @@ export default function SettingsPage() {
       setCurrentPassword('');
       setNewOwnPassword('');
       setIsChangePasswordOpen(false);
-    } catch (err: any) {
-      setError(err?.message || 'تعذر تغيير كلمة المرور');
+    } catch (err) {
+      setError(getArabicErrorMessage(err, 'مش قادرين نغيّر كلمة المرور'));
     } finally {
       setIsChangingOwnPassword(false);
     }
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 overflow-x-hidden animate-in fade-in duration-200 sm:space-y-8">
       {/* Title */}
       <div>
         <h1 className="text-2xl font-extrabold text-gray-900">إعدادات النظام والحسابات</h1>
@@ -289,9 +292,9 @@ export default function SettingsPage() {
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
       {success && <Alert type="success" message={success} onClose={() => setSuccess(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Business Name Settings Card (FR-ACA-03) */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-4">
+        <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
             <Store className="w-5 h-5 text-blue-600" />
             <h2 className="text-base font-bold text-gray-900">اسم المعلم / المركز التعليمي</h2>
@@ -328,7 +331,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Change Own Password Card */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-4">
+        <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
             <Lock className="w-5 h-5 text-amber-600" />
             <h2 className="text-base font-bold text-gray-900">تغيير كلمة المرور الخاصة بك</h2>
@@ -395,7 +398,7 @@ export default function SettingsPage() {
 
       {/* Assistant User Management (FR-ACC-01, FR-ACC-02) */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col justify-between gap-4 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:p-6">
           <div>
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
@@ -414,7 +417,7 @@ export default function SettingsPage() {
               setNewName('');
               setIsCreateOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-md shadow-blue-500/20 transition-all self-start sm:self-auto"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 self-stretch rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 sm:self-auto"
           >
             <UserPlus className="w-4 h-4" />
             <span>إضافة مساعد جديد</span>
@@ -515,8 +518,8 @@ export default function SettingsPage() {
 
       {/* Create Assistant Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs sm:items-center sm:p-4">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
             <h3 className="text-lg font-bold text-gray-900 mb-4">إنشاء حساب مساعد جديد</h3>
             <form onSubmit={handleCreateUser} className="space-y-4">
               <div>
@@ -563,14 +566,14 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
+                  className="min-h-11 px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={isCreating}
-                  className="px-5 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 text-xs disabled:opacity-50"
+                  className="min-h-11 px-5 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 text-xs disabled:opacity-50"
                 >
                   {isCreating ? 'جاري الإنشاء...' : 'إنشاء الحساب'}
                 </button>
@@ -582,8 +585,8 @@ export default function SettingsPage() {
 
       {/* Reset Assistant Password Modal */}
       {resetTargetUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs sm:items-center sm:p-4">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
             <h3 className="text-lg font-bold text-gray-900 mb-2">
               إعادة تعيين كلمة مرور: {resetTargetUser.name}
             </h3>
@@ -608,14 +611,14 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setResetTargetUser(null)}
-                  className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
+                  className="min-h-11 px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={isResetting}
-                  className="px-5 py-2 bg-amber-600 text-white rounded-xl font-bold hover:bg-amber-700 text-xs disabled:opacity-50"
+                  className="min-h-11 px-5 py-2 bg-amber-600 text-white rounded-xl font-bold hover:bg-amber-700 text-xs disabled:opacity-50"
                 >
                   {isResetting ? 'جاري التعيين...' : 'تعيين كلمة المرور'}
                 </button>
@@ -627,8 +630,8 @@ export default function SettingsPage() {
 
       {/* Edit User Display Name Modal */}
       {editNameTargetUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs sm:items-center sm:p-4">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
             <h3 className="text-lg font-bold text-gray-900 mb-2">
               تعديل اسم {editNameTargetUser.role === 'ADMIN' ? 'مدير النظام / المعلم' : 'المساعد'}: {editNameTargetUser.name}
             </h3>
@@ -655,14 +658,14 @@ export default function SettingsPage() {
                     setEditNameTargetUser(null);
                     setEditNameVal('');
                   }}
-                  className="px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
+                  className="min-h-11 px-4 py-2 border rounded-xl text-gray-600 hover:bg-gray-50 text-xs"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={isEditingName}
-                  className="px-5 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 text-xs disabled:opacity-50"
+                  className="min-h-11 px-5 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 text-xs disabled:opacity-50"
                 >
                   {isEditingName ? 'جاري التحديث...' : 'حفظ الاسم الجديد'}
                 </button>

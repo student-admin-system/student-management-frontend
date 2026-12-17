@@ -141,77 +141,67 @@ export default function DailyCollectionsPage() {
       {/* Title & Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">
-            تقرير التحصيلات اليومية
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            كشف بجميع المبالغ المحصلة في اليوم المحدد وهوية المستخدم المسجل
-          </p>
+          <h1 className="text-2xl font-extrabold text-gray-900">تحصيلات اليوم</h1>
+          <p className="mt-1 text-sm text-gray-500">الدفعات اللي اتسجلت في يوم محدد</p>
         </div>
-
-        <label className="relative block">
-          <Search className="absolute right-3 top-3 h-4 w-4 text-gray-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder="البحث باسم الطالب أو رقمه"
-            className="min-h-11 w-full rounded-xl border border-gray-200 bg-white pr-9 pl-3 text-sm"
-          />
-        </label>
 
         <button
           type="button"
           disabled={payments.length === 0}
           onClick={handleExportCSV}
-          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-emerald-500/20 text-sm transition-all disabled:opacity-50 self-start sm:self-auto"
+          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 sm:self-auto"
         >
           <Download className="w-4 h-4" />
-          <span>تصدير ملف Excel / CSV</span>
+          <span>تصدير CSV</span>
         </button>
       </div>
 
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
-      {/* Date Selector & Total KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs flex flex-wrap items-center gap-3">
-          <Calendar className="w-5 h-5 text-blue-600" />
-          <label className="text-sm font-bold text-gray-800 shrink-0">تاريخ التحصيل:</label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-          />
-        </div>
+      <div className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
+        <label className="min-w-0 text-xs font-bold text-gray-700">
+          تاريخ التحصيل
+          <span className="relative mt-1 block">
+            <Calendar className="absolute right-3 top-3 h-4 w-4 text-blue-600" />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-11 w-full max-w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-3 pr-9 text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+            />
+          </span>
+        </label>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-gray-500 font-medium">إجمالي تحصيلات اليوم</span>
-            <div className="mt-1 text-2xl font-black text-emerald-600 font-mono">
-              {formatEGP(totalAmount)}
-            </div>
-            {total > 0 && (
-              <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-4 py-3">
-                <span className="text-xs text-gray-500">عرض {(page - 1) * pageSize + 1} إلى {Math.min(page * pageSize, total)} من {total}</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
-                  <span className="text-xs font-bold">{page} / {totalPages}</span>
-                  <button type="button" disabled={page >= totalPages || isLoading} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="min-h-9 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
-                </div>
-              </div>
-            )}
+        <label className="min-w-0 text-xs font-bold text-gray-700">
+          البحث عن طالب
+          <span className="relative mt-1 block">
+            <Search className="absolute right-3 top-3 h-4 w-4 text-gray-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="الاسم أو الرقم"
+              className="min-h-11 w-full rounded-xl border border-gray-200 bg-gray-50 pr-9 pl-3 text-sm"
+            />
+          </span>
+        </label>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <div className="min-w-0">
+          <span className="text-xs font-bold text-emerald-800">إجمالي تحصيلات اليوم</span>
+          <div className="mt-1 break-words font-mono text-2xl font-black text-emerald-700">
+            {formatEGP(totalAmount)}
           </div>
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
-            <Banknote className="w-6 h-6" />
-          </div>
+        </div>
+        <div className="shrink-0 rounded-xl bg-white p-3 text-emerald-600">
+          <Banknote className="h-5 w-5" />
         </div>
       </div>
 
@@ -220,11 +210,36 @@ export default function DailyCollectionsPage() {
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-bold text-gray-900 text-sm flex items-center gap-2">
             <CreditCard className="w-4 h-4 text-blue-600" />
-            <span>سجل المدفوعات المسددة ({total})</span>
+            <span>دفعات التحصيل ({total})</span>
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="space-y-2 p-3 md:hidden">
+          {isLoading ? (
+            <p className="py-8 text-center text-sm text-gray-500">بنحمّل التحصيلات...</p>
+          ) : payments.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-500">مفيش تحصيلات في اليوم ده.</p>
+          ) : payments.map((payment) => (
+            <article key={payment.id} className="min-w-0 rounded-xl border border-gray-200 p-3">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link href={`/students/${payment.student?.id}`} className="break-words text-sm font-bold text-gray-900 hover:text-blue-600">
+                    {payment.student?.fullName}
+                  </Link>
+                  <p className="mt-1 text-xs text-gray-500">
+                    #{payment.student?.studentNumber} · {payment.charge?.subject?.name || 'اشتراك'}
+                  </p>
+                </div>
+                <strong className="shrink-0 font-mono text-sm text-emerald-700">{formatEGP(payment.amount)}</strong>
+              </div>
+              <p className="mt-2 text-xs text-gray-500">
+                {payment.receivedOn} · {payment.recordedBy?.name || '-'}
+              </p>
+            </article>
+          ))}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-right text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs font-bold border-b border-gray-200">
               <tr>
@@ -241,13 +256,13 @@ export default function DailyCollectionsPage() {
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-gray-400">
-                    جاري تحميل التحصيلات...
+                    بنحمّل التحصيلات...
                   </td>
                 </tr>
               ) : payments.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-gray-400">
-                    لا توجد أي تحصيلات مسجلة في هذا التاريخ
+                    مفيش تحصيلات في اليوم ده.
                   </td>
                 </tr>
               ) : (
@@ -293,6 +308,18 @@ export default function DailyCollectionsPage() {
             </tbody>
           </table>
         </div>
+        {total > 0 && (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/50 px-3 py-3 sm:flex-row sm:px-4">
+            <span className="text-xs text-gray-500">
+              {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, total)} من {total}
+            </span>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-10 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">السابق</button>
+              <span className="text-xs font-bold">{page} / {totalPages}</span>
+              <button type="button" disabled={page >= totalPages || isLoading} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="min-h-10 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold disabled:opacity-50">التالي</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -303,14 +303,14 @@ export default function SubjectsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button
             type="button"
             onClick={() => {
               setSubjectName('');
               setIsAddSubjectOpen(true);
             }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700"
+            className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 sm:px-5 sm:text-sm"
           >
             <Plus className="w-4 h-4" />
             <span>إضافة مادة جديدة</span>
@@ -323,7 +323,7 @@ export default function SubjectsPage() {
               setLevelSubjectIds([]);
               setIsAddLevelOpen(true);
             }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-purple-500/20 transition-all hover:bg-purple-700"
+            className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-purple-600 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-purple-500/20 transition-all hover:bg-purple-700 sm:px-5 sm:text-sm"
           >
             <Layers className="w-4 h-4" />
             <span>إضافة مستوى جديد</span>
@@ -390,38 +390,40 @@ export default function SubjectsPage() {
                         )}
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-gray-100 pt-3">
+                      <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
                         <button
                           type="button"
                           onClick={() => {
                             setEditSubject(subject);
                             setEditSubjectName(subject.name);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-100"
+                          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-100"
                         >
                           <Edit className="h-3.5 w-3.5" />
                           <span>تعديل</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setToggleSubject(subject)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold ${
-                            subject.isActive
-                              ? 'text-amber-600 hover:bg-amber-50'
-                              : 'text-green-600 hover:bg-green-50'
-                          }`}
-                        >
-                          <Power className="h-3.5 w-3.5" />
-                          <span>{subject.isActive ? 'تعطيل' : 'تفعيل'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteSubject(subject)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>حذف</span>
-                        </button>
+                        <div className="flex min-w-0 items-center gap-1 border-r border-gray-100 pr-2">
+                          <button
+                            type="button"
+                            onClick={() => setToggleSubject(subject)}
+                            className={`inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold ${
+                              subject.isActive
+                                ? 'text-amber-600 hover:bg-amber-50'
+                                : 'text-green-600 hover:bg-green-50'
+                            }`}
+                          >
+                            <Power className="h-3.5 w-3.5" />
+                            <span>{subject.isActive ? 'تعطيل' : 'تفعيل'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteSubject(subject)}
+                            className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>حذف</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
