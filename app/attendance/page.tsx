@@ -325,9 +325,31 @@ export default function AttendancePage() {
         lessonDate: date,
         billingAction,
       });
+      // Reconcile the currently visible pages locally; POST success is the
+      // completion boundary, not the subsequent roster refresh.
+      const absentStudent = absentList.find((student) => student.id === studentId);
+      const attendance: Attendance = {
+        ...(res.attendance || {}),
+        id: res.attendance?.id || `pending-${studentId}`,
+        studentId,
+        lessonId: res.attendance?.lessonId || '',
+        isVoided: false,
+        lessonNumber: res.lessonNumber,
+        student: absentStudent ? {
+          id: absentStudent.id,
+          studentNumber: absentStudent.studentNumber,
+          fullName: absentStudent.fullName,
+        } as Student : undefined,
+      };
+      setRecordedList((current) => [attendance, ...current.filter((item) => item.studentId !== studentId)].slice(0, 20));
+      setAbsentList((current) => current.filter((student) => student.id !== studentId));
+      setRecordedTotal((current) => current + 1);
+      setAbsentTotal((current) => Math.max(0, current - 1));
+      setRecordedTotalPages((current) => Math.max(current, Math.ceil((recordedTotal + 1) / 20)));
+      setAbsentTotalPages((current) => Math.max(1, Math.ceil(Math.max(0, absentTotal - 1) / 20)));
+      setLessonNumber(res.lessonNumber ?? lessonNumber);
       setRecordedPage(1);
       setAbsentPage(1);
-      await fetchLessonAttendance({ recordedPage: 1, absentPage: 1 });
 
       // Clear search query
       setSearchQuery('');
@@ -367,6 +389,8 @@ export default function AttendancePage() {
         lessonNumber: res.lessonNumber,
         note: res.note,
       });
+      // Best-effort sync only after immediate feedback and local reconciliation.
+      void fetchLessonAttendance({ recordedPage: 1, absentPage: 1 });
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر تسجيل الحضور'));
     } finally {
