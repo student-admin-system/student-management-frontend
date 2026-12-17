@@ -170,9 +170,14 @@ export default function StudentsPage() {
     const loadStudents = async () => {
       const cached = getCachedStudentsPage(queryString);
       if (cached) {
+        const cachedTotalPages = Math.max(1, cached.totalPages);
+        if (page > cachedTotalPages) {
+          if (!cancelled) setPage(cachedTotalPages);
+          return;
+        }
         if (!cancelled) {
           setStudents(cached.data);
-          setTotalPages(cached.totalPages);
+          setTotalPages(cachedTotalPages);
           setTotal(cached.total);
           setError(null);
           setIsLoading(false);
@@ -185,8 +190,12 @@ export default function StudentsPage() {
         setError(null);
         const res = await api.get<StudentsListResponse>(`/students?${queryString}`);
         const rows = res.data || [];
-        const resolvedTotalPages = res.totalPages || res.pagination?.totalPages || 1;
+        const resolvedTotalPages = Math.max(1, res.totalPages || res.pagination?.totalPages || 1);
         const resolvedTotal = res.total ?? res.pagination?.totalItems ?? rows.length;
+        if (page > resolvedTotalPages) {
+          if (!cancelled) setPage(resolvedTotalPages);
+          return;
+        }
         setCachedStudentsPage(queryString, {
           data: rows,
           total: resolvedTotal,

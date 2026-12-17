@@ -61,7 +61,13 @@ export default function AttendancePage() {
 
   // Lesson attendance & absent list
   const [recordedList, setRecordedList] = useState<Attendance[]>([]);
-  const [absentList, setAbsentList] = useState<Array<{ id: string; studentNumber: number; fullName: string }>>([]);
+  const [absentList, setAbsentList] = useState<Array<{
+    id: string;
+    studentNumber: number;
+    fullName: string;
+    monthlyBillingState?: { method: 'SUBSCRIPTION' | 'PER_LESSON'; isConfirmed: boolean } | null;
+    hasWaivedSubscriptionCharge?: boolean;
+  }>>([]);
   const [recordedPage, setRecordedPage] = useState(1);
   const [absentPage, setAbsentPage] = useState(1);
   const [recordedTotal, setRecordedTotal] = useState(0);
@@ -83,11 +89,6 @@ export default function AttendancePage() {
   const [error, setError] = useState<string | null>(null);
 
   // Void modal
-  const [recordConfirmation, setRecordConfirmation] = useState<{
-    studentId: string;
-    studentName: string;
-    billingAction: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION';
-  } | null>(null);
   const [voidAttendanceTarget, setVoidAttendanceTarget] = useState<{
     id: string;
     hasPaidPerLesson: boolean;
@@ -290,23 +291,27 @@ export default function AttendancePage() {
   const handleRecord = (
     studentId: string,
     studentName: string,
-    billingAction?: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION'
+    billingAction: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION' = 'PAY_PER_LESSON'
   ) => {
     if (!subjectId || !levelId || !date) {
       setError('يرجى اختيار المادة الدراسية والمستوى والتاريخ أولاً');
       return;
     }
 
-    setRecordConfirmation({
+    void executeRecordAttendance({
       studentId,
       studentName,
-      billingAction: billingAction || 'PAY_PER_LESSON',
+      billingAction,
     });
   };
 
-  const executeRecordAttendance = async () => {
-    if (!recordConfirmation || recordInFlight.current) return;
-    const { studentId, studentName, billingAction } = recordConfirmation;
+  const executeRecordAttendance = async (pending: {
+    studentId: string;
+    studentName: string;
+    billingAction: 'PAY_PER_LESSON' | 'ATTEND_UNPAID' | 'PAY_SUBSCRIPTION' | 'DEFER_SUBSCRIPTION';
+  }) => {
+    if (!pending || recordInFlight.current) return;
+    const { studentId, studentName, billingAction } = pending;
     recordInFlight.current = true;
     try {
       setSubmittingStudentId(studentId);
@@ -362,8 +367,6 @@ export default function AttendancePage() {
         lessonNumber: res.lessonNumber,
         note: res.note,
       });
-      setRecordConfirmation(null);
-
     } catch (err: any) {
       setError(getArabicErrorMessage(err, 'تعذر تسجيل الحضور'));
     } finally {
@@ -1035,7 +1038,7 @@ export default function AttendancePage() {
                 {absentList.map((stu) => (
                   <div
                     key={stu.id}
-                    className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl flex items-center justify-between gap-2"
+                    className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl space-y-2"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2">
                       <span className="shrink-0 font-mono text-xs font-bold text-gray-500">
@@ -1047,13 +1050,44 @@ export default function AttendancePage() {
                         </Link>
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRecord(stu.id, stu.fullName)}
-                      className="min-h-11 shrink-0 rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white transition-colors hover:bg-blue-700 cursor-pointer"
-                    >
-                      تسجيل
-                    </button>
+                    {stu.monthlyBillingState?.isConfirmed && stu.monthlyBillingState.method === 'SUBSCRIPTION' ? (
+                      <button type="button" disabled={submittingStudentId === stu.id}
+                        onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
+                        className="min-h-11 w-full rounded-lg bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                        تسجيل الحضور (اشتراك شهري)
+                      </button>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" disabled={submittingStudentId === stu.id}
+                          onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_PER_LESSON')}
+                          className="min-h-12 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                          دفع الحصة الآن ({formatEGP(effectiveFee?.perLessonFee)})
+                        </button>
+                        <button type="button" disabled={submittingStudentId === stu.id}
+                          onClick={() => handleRecord(stu.id, stu.fullName, 'ATTEND_UNPAID')}
+                          className="min-h-12 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+                          حضور آجل
+                        </button>
+                        {!stu.monthlyBillingState?.isConfirmed && (stu.hasWaivedSubscriptionCharge ? (
+                          <div className="col-span-2 rounded-lg bg-purple-50 p-2 text-center text-[11px] font-semibold text-purple-900">
+                            اشتراك الشهر معفى ولا يمكن إنشاء مطالبة جديدة
+                          </div>
+                        ) : (
+                          <>
+                            <button type="button" disabled={submittingStudentId === stu.id}
+                              onClick={() => handleRecord(stu.id, stu.fullName, 'PAY_SUBSCRIPTION')}
+                              className="min-h-12 rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
+                              دفع الاشتراك الشهري ({formatEGP(effectiveFee?.subscriptionFee)})
+                            </button>
+                            <button type="button" disabled={submittingStudentId === stu.id}
+                              onClick={() => handleRecord(stu.id, stu.fullName, 'DEFER_SUBSCRIPTION')}
+                              className="min-h-12 rounded-lg border border-amber-200 bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-200 disabled:opacity-50">
+                              اشتراك شهري آجل ({formatEGP(effectiveFee?.subscriptionFee)})
+                            </button>
+                          </>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1087,29 +1121,6 @@ export default function AttendancePage() {
           </div>
         )}
       </div>
-
-      <ConfirmModal
-        isOpen={!!recordConfirmation}
-        title="تأكيد تسجيل الحضور"
-        message={
-          recordConfirmation
-            ? `تأكيد تسجيل حضور (${recordConfirmation.studentName})؟ ${
-                recordConfirmation.billingAction === 'PAY_PER_LESSON'
-                  ? `سيطبق النظام طريقة المحاسبة المعتمدة؛ عند نظام الحصة سيتم تحصيل ${formatEGP(effectiveFee?.perLessonFee)}، ويغطي الاشتراك الشهري الحصة دون رسم إضافي.`
-                  : recordConfirmation.billingAction === 'ATTEND_UNPAID'
-                    ? `سيُسجل الرسم مستحقاً لاحقاً عند نظام الحصة (${formatEGP(effectiveFee?.perLessonFee)}).`
-                    : recordConfirmation.billingAction === 'PAY_SUBSCRIPTION'
-                      ? `سيتم تسجيل سداد الاشتراك الشهري (${formatEGP(effectiveFee?.subscriptionFee)}).`
-                      : `سيتم تسجيل الاشتراك الشهري كمبلغ مستحق دون تحصيل الآن (${formatEGP(effectiveFee?.subscriptionFee)}).`
-              }`
-            : ''
-        }
-        confirmText="تأكيد التسجيل"
-        cancelText="إلغاء"
-        isLoading={!!submittingStudentId}
-        onConfirm={executeRecordAttendance}
-        onCancel={() => setRecordConfirmation(null)}
-      />
 
       {/* Void Attendance Modal */}
       <ConfirmModal

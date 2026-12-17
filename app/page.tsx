@@ -173,13 +173,16 @@ export default function DashboardPage() {
                 <CalendarCheck className="w-6 h-6" />
               </div>
             </div>
-            <div className="mt-4 flex items-baseline">
+            <div className="mt-4 flex items-baseline justify-between">
               <div>
                 <span className="text-3xl font-extrabold text-gray-900">
                   {stats?.todayAttendanceCount ?? stats?.attendanceTodayCount ?? 0}
                 </span>
                 <span className="text-xs text-gray-500 mr-1.5">طالب</span>
               </div>
+              <Link href="/reports/attendance" className="text-xs text-blue-600 hover:text-blue-700 font-bold flex items-center gap-0.5">
+                <span>تقرير</span><ArrowUpLeft className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
 
