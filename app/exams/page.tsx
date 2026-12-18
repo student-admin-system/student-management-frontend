@@ -7,6 +7,7 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import { Exam, ExamStudent, Subject } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { CustomSelect } from '@/components/CustomSelect';
 import {
   CalendarDays,
   Check,
@@ -44,6 +45,7 @@ export default function ExamsPage() {
 
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState('');
+  const [levelId, setLevelId] = useState('');
   const [month, setMonth] = useState(getCairoMonth);
   const [exams, setExams] = useState<Exam[]>([]);
   const [selectedExamId, setSelectedExamId] = useState('');
@@ -74,7 +76,19 @@ export default function ExamsPage() {
       ),
     [formSubject]
   );
+  const filterSubject = subjects.find((subject) => subject.id === subjectId);
+  const filterLevels = useMemo(
+    () =>
+      (filterSubject?.levels ?? []).filter(
+        (level) => level.isActive && (level as { isOffered?: boolean }).isOffered !== false
+      ),
+    [filterSubject]
+  );
   const selectedExam = exams.find((exam) => exam.id === selectedExamId) ?? null;
+  const displayedExams = useMemo(
+    () => exams.filter((exam) => !levelId || exam.levelId === levelId),
+    [exams, levelId]
+  );
 
   useEffect(() => {
     async function loadSubjects() {
@@ -156,6 +170,7 @@ export default function ExamsPage() {
 
   const handleFilterSubjectChange = (nextSubjectId: string) => {
     setSubjectId(nextSubjectId);
+    setLevelId('');
     setExams([]);
     selectExam('');
   };
@@ -318,38 +333,29 @@ export default function ExamsPage() {
           </label>
           <label className="min-w-0 text-xs font-bold text-gray-700">
             المادة
-            <select
-              required
+            <CustomSelect
               value={formSubjectId}
-              disabled={isLoadingStructure}
-              onChange={(event) => {
-                const nextSubjectId = event.target.value;
+              onChange={(nextSubjectId) => {
                 const nextSubject = subjects.find((subject) => subject.id === nextSubjectId);
                 setFormSubjectId(nextSubjectId);
                 setFormLevelId(nextSubject?.levels?.find((level) => level.isActive)?.id ?? '');
               }}
-              className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm outline-hidden"
-            >
-              <option value="">اختر المادة</option>
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>{subject.name}</option>
-              ))}
-            </select>
+              disabled={isLoadingStructure}
+              placeholder="اختر المادة"
+              ariaLabel="المادة"
+              options={subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+            />
           </label>
           <label className="min-w-0 text-xs font-bold text-gray-700">
             المستوى
-            <select
-              required
+            <CustomSelect
               value={formLevelId}
+              onChange={setFormLevelId}
               disabled={!availableLevels.length}
-              onChange={(event) => setFormLevelId(event.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm outline-hidden"
-            >
-              <option value="">اختر المستوى</option>
-              {availableLevels.map((level) => (
-                <option key={level.id} value={level.id}>{level.name}</option>
-              ))}
-            </select>
+              placeholder="اختر المستوى"
+              ariaLabel="المستوى"
+              options={availableLevels.map((level) => ({ value: level.id, label: level.name }))}
+            />
           </label>
           <label className="min-w-0 text-xs font-bold text-gray-700">
             تاريخ الامتحان
@@ -395,21 +401,37 @@ export default function ExamsPage() {
             </h2>
             <p className="mt-1 text-xs text-gray-500">اختر امتحاناً لعرض الطلاب وتسجيل الدرجات</p>
           </div>
-          <div className="mt-4 grid min-w-0 grid-cols-2 gap-3">
+          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="min-w-0 text-xs font-bold text-gray-600">
               المادة
-              <select
+              <CustomSelect
                 value={subjectId}
+                onChange={handleFilterSubjectChange}
                 disabled={isLoadingStructure}
-                onChange={(event) => handleFilterSubjectChange(event.target.value)}
-                className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm"
-                aria-label="تصفية الامتحانات حسب المادة"
-              >
-                <option value="">كل المواد</option>
-                {subjects.map((subject) => (
-                  <option key={subject.id} value={subject.id}>{subject.name}</option>
-                ))}
-              </select>
+                placeholder="كل المواد"
+                ariaLabel="تصفية الامتحانات حسب المادة"
+                options={[
+                  { value: '', label: 'كل المواد' },
+                  ...subjects.map((subject) => ({ value: subject.id, label: subject.name })),
+                ]}
+              />
+            </label>
+            <label className="min-w-0 text-xs font-bold text-gray-600">
+              المستوى
+              <CustomSelect
+                value={levelId}
+                onChange={(nextLevelId) => {
+                  setLevelId(nextLevelId);
+                  selectExam('');
+                }}
+                disabled={!subjectId || !filterLevels.length}
+                placeholder="كل المستويات"
+                ariaLabel="تصفية الامتحانات حسب المستوى"
+                options={[
+                  { value: '', label: 'كل المستويات' },
+                  ...filterLevels.map((level) => ({ value: level.id, label: level.name })),
+                ]}
+              />
             </label>
             <label className="min-w-0 text-xs font-bold text-gray-600">
               الشهر
@@ -431,12 +453,12 @@ export default function ExamsPage() {
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {isLoadingExams ? (
             <p className="col-span-full py-6 text-center text-sm text-gray-500">جاري تحميل الامتحانات...</p>
-          ) : exams.length === 0 ? (
+          ) : displayedExams.length === 0 ? (
             <p className="col-span-full py-6 text-center text-sm text-gray-500">
-              لا توجد امتحانات في شهر {month} ضمن المادة المحددة.
+              مفيش امتحانات في شهر {month} ضمن التصفية المحددة.
             </p>
           ) : (
-            exams.map((exam) => (
+            displayedExams.map((exam) => (
               <button
                 key={exam.id}
                 type="button"

@@ -18,6 +18,8 @@ import {
   Lock,
   CheckCircle,
   Pencil,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -58,6 +60,7 @@ export default function SettingsPage() {
   const [newOwnPassword, setNewOwnPassword] = useState('');
   const [isChangingOwnPassword, setIsChangingOwnPassword] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isAdminDetailsOpen, setIsAdminDetailsOpen] = useState(false);
 
   // Notifications
   const [error, setError] = useState<string | null>(null);
@@ -89,14 +92,14 @@ export default function SettingsPage() {
   }, [loadData]);
 
   const renderUserActions = (u: User) => (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <button
         type="button"
         onClick={() => {
           setEditNameTargetUser(u);
           setEditNameVal(u.name);
         }}
-        className="inline-flex min-h-11 items-center gap-1 text-xs text-blue-700 hover:text-blue-900 font-bold px-2 py-1 bg-blue-50 rounded-lg hover:bg-blue-100"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 hover:text-blue-900 sm:w-auto"
         title="تعديل الاسم"
       >
         <Pencil className="w-3.5 h-3.5" />
@@ -110,17 +113,17 @@ export default function SettingsPage() {
               setResetTargetUser(u);
               setResetPasswordVal('');
             }}
-            className="inline-flex min-h-11 items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-bold px-2 py-1 bg-amber-50 rounded-lg hover:bg-amber-100"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 hover:bg-amber-100 hover:text-amber-900 sm:w-auto"
             title="إعادة تعيين كلمة المرور"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>كلمة المرور</span>
           </button>
-          <div className="flex items-center border-r border-gray-200 pr-2">
+          <div className="sm:border-r sm:border-gray-200 sm:pr-2">
             <button
               type="button"
               onClick={() => setToggleTargetUser(u)}
-              className={`inline-flex min-h-11 items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-bold sm:w-auto ${
                 u.isActive
                   ? 'text-red-700 hover:text-red-900 bg-red-50 hover:bg-red-100'
                   : 'text-green-700 hover:text-green-900 bg-green-50 hover:bg-green-100'
@@ -313,9 +316,6 @@ export default function SettingsPage() {
                 placeholder="مثال: سنتر الأوائل - أستاذ محمد"
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
               />
-              <p className="text-xs text-gray-400 mt-1">
-                وفقاً للمتطلب (FR-ACA-03)، اسم المعلم إعداد قابل للتعديل وغير مثبت بالكود
-              </p>
             </div>
 
             <div className="pt-2">
@@ -334,64 +334,90 @@ export default function SettingsPage() {
         <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
             <Lock className="w-5 h-5 text-amber-600" />
-            <h2 className="text-base font-bold text-gray-900">تغيير كلمة المرور الخاصة بك</h2>
+            <h2 className="text-base font-bold text-gray-900">بيانات المدير وكلمة المرور</h2>
           </div>
 
-          {!isChangePasswordOpen ? (
+          {!isAdminDetailsOpen ? (
             <button
               type="button"
-              onClick={() => setIsChangePasswordOpen(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800 hover:bg-amber-100"
+              onClick={() => setIsAdminDetailsOpen(true)}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-white sm:w-auto"
             >
-              <Lock className="h-4 w-4" />
-              تغيير كلمة المرور
+              <Eye className="h-4 w-4" />
+              إظهار بيانات المدير
             </button>
           ) : (
-          <form onSubmit={handleChangeOwnPassword} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                كلمة المرور الحالية
-              </label>
-              <input
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                كلمة المرور الجديدة (6 خانات على الأقل)
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={newOwnPassword}
-                onChange={(e) => setNewOwnPassword(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={isChangingOwnPassword}
-                className="w-full flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-900 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-all disabled:opacity-50"
-              >
-                {isChangingOwnPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}
-              </button>
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-2 rounded-xl bg-gray-50 p-3 text-sm sm:grid-cols-2">
+                <div className="min-w-0">
+                  <span className="block text-xs text-gray-500">اسم المدير</span>
+                  <span className="block break-words font-bold text-gray-800">{currentUser?.name || '-'}</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-xs text-gray-500">اسم الدخول</span>
+                  <span className="block break-all font-mono font-bold text-gray-800">{currentUser?.username || '-'}</span>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setIsChangePasswordOpen(false)}
-                className="mt-2 w-full rounded-xl border border-gray-200 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+                onClick={() => setIsAdminDetailsOpen(false)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-600 hover:bg-gray-50"
               >
-                إلغاء
+                <EyeOff className="h-4 w-4" />
+                إخفاء البيانات
               </button>
+
+              {!isChangePasswordOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setIsChangePasswordOpen(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800 hover:bg-amber-100"
+                >
+                  <Lock className="h-4 w-4" />
+                  تغيير كلمة المرور
+                </button>
+              ) : (
+                <form onSubmit={handleChangeOwnPassword} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">كلمة المرور الحالية</label>
+                    <input
+                      type="password"
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">كلمة المرور الجديدة (6 خانات على الأقل)</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newOwnPassword}
+                      onChange={(e) => setNewOwnPassword(e.target.value)}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                    <button
+                      type="submit"
+                      disabled={isChangingOwnPassword}
+                      className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gray-800 px-4 text-sm font-bold text-white hover:bg-gray-900 disabled:opacity-50"
+                    >
+                      {isChangingOwnPassword ? 'بنغيّر كلمة المرور...' : 'احفظ كلمة المرور'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsChangePasswordOpen(false)}
+                      className="min-h-11 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-600 hover:bg-gray-50"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
-          </form>
           )}
         </div>
       </div>
@@ -402,10 +428,10 @@ export default function SettingsPage() {
           <div>
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
-              <span>إدارة حسابات المساعدين (فريق العمل)</span>
+              <span>حسابات المساعدين</span>
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              يمكن للمدير إنشاء حسابات للمساعدين، تعطيلها، وإعادة تعيين كلمات المرور
+              أضف مساعدين وعدّل حساباتهم وكلمات مرورهم بسهولة
             </p>
           </div>
 

@@ -14,7 +14,7 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import {
   FileText,
   Search,
-  Printer,
+  Download,
   Calendar,
   Receipt,
   Banknote,
@@ -52,13 +52,8 @@ function StatementReportContent() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [printDate, setPrintDate] = useState('');
   const [waiveTarget, setWaiveTarget] = useState<{ id: string; month: string } | null>(null);
   const [isWaiving, setIsWaiving] = useState(false);
-
-  useEffect(() => {
-    setPrintDate(new Date().toISOString().split('T')[0]);
-  }, []);
 
   // Search students
   useEffect(() => {
@@ -170,8 +165,8 @@ function StatementReportContent() {
                 onClick={handlePrint}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white transition-colors hover:bg-blue-700"
               >
-                <Printer className="w-4 h-4" />
-                <span>طباعة الكشف</span>
+                <Download className="w-4 h-4" />
+                <span>تنزيل PDF</span>
               </button>
             </div>
           )}
@@ -235,9 +230,6 @@ function StatementReportContent() {
           <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-4 border-b border-gray-200 pb-6">
             <div>
               <h2 className="text-2xl font-black text-gray-900">كشف حساب طالب</h2>
-              <p className="text-xs text-gray-500 mt-1 font-mono">
-                تاريخ الطباعة: {printDate}
-              </p>
             </div>
             <div className="text-left font-mono">
               <span className="text-xs text-gray-400">رقم الطالب</span>
@@ -253,7 +245,7 @@ function StatementReportContent() {
           </div>
 
           {/* Student Info Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 bg-gray-50 rounded-2xl text-xs print:bg-white print:border print:border-gray-200">
+          <div className="grid grid-cols-1 gap-4 rounded-2xl bg-gray-50 p-5 text-xs print:border print:border-gray-200 print:bg-white sm:grid-cols-2">
             <div>
               <span className="text-gray-400 block mb-0.5">اسم الطالب:</span>
               <span className="font-bold text-gray-900 text-sm">{student.fullName}</span>
@@ -262,18 +254,6 @@ function StatementReportContent() {
               <span className="text-gray-400 block mb-0.5">المستوى الحالي:</span>
               <span className="font-semibold text-gray-800">
                 {student.currentLevel?.name || '-'}
-              </span>
-            </div>
-            <div>
-              <span className="text-gray-400 block mb-0.5">تاريخ الالتحاق:</span>
-              <span className="font-semibold text-gray-800 font-mono">
-                {student.enrollmentDate}
-              </span>
-            </div>
-            <div>
-              <span className="text-gray-400 block mb-0.5">هاتف ولي الأمر:</span>
-              <span className="font-semibold text-gray-800 font-mono">
-                {student.guardianPhone || '-'}
               </span>
             </div>
             {student.deletedAt && (

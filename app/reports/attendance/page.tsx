@@ -21,6 +21,8 @@ import {
 } from '@/lib/types';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
+import { CustomSelect } from '@/components/CustomSelect';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import {
   CalendarCheck,
   Calendar,
@@ -445,7 +447,7 @@ function AttendanceReportContent() {
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-gray-900">تقرير الحضور والغياب</h1>
           <p className="text-sm text-gray-500 mt-1">
-            كشف حضور الدرس اليومي حسب المادة والمستوى وطريقة الدفع، أو تقرير الحضور الشامل لطالب محدد
+            تابع الحضور اليومي والحضور الشامل للطلاب
           </p>
         </div>
 
@@ -470,31 +472,31 @@ function AttendanceReportContent() {
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       {/* View Switcher Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2">
+      <div className="grid grid-cols-2 gap-2 border-b border-gray-200 pb-2">
         <button
           type="button"
           onClick={() => setViewMode('lesson')}
-          className={`min-h-11 px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
+          className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-center text-xs font-bold transition-all cursor-pointer sm:justify-start sm:px-4 sm:text-sm ${
             viewMode === 'lesson'
               ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
               : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
           }`}
         >
-          <CalendarCheck className="w-4 h-4" />
-          <span>كشف حضور درس محدد</span>
+          <CalendarCheck className="h-4 w-4 shrink-0" />
+          <span className="leading-4">حضور الدرس</span>
         </button>
 
         <button
           type="button"
           onClick={() => setViewMode('student')}
-          className={`min-h-11 px-4 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer flex items-center gap-2 ${
+          className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-center text-xs font-bold transition-all cursor-pointer sm:justify-start sm:px-4 sm:text-sm ${
             viewMode === 'student'
               ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
               : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
           }`}
         >
-          <User className="w-4 h-4" />
-          <span>تقرير حضور وغياب طالب (شامل)</span>
+          <User className="h-4 w-4 shrink-0" />
+          <span className="leading-4">حضور طالب شامل</span>
         </button>
       </div>
 
@@ -503,8 +505,8 @@ function AttendanceReportContent() {
         <div className="min-w-0 space-y-6">
           {/* Date, Subject/Level, Status & Payment Method Filters */}
           <div className="min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
-            <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 items-end">
-              <div className="min-w-0">
+            <div className="grid min-w-0 grid-cols-2 items-end gap-3 sm:gap-4">
+              <div className="col-span-2 min-w-0 sm:col-span-1">
                 <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-blue-600" />
                   <span>تاريخ الدرس:</span>
@@ -527,10 +529,9 @@ function AttendanceReportContent() {
                   <BookOpen className="w-4 h-4 text-blue-600" />
                   <span>المادة:</span>
                 </label>
-                <select
+                <CustomSelect
                   value={subjectId}
-                  onChange={(e) => {
-                    const nextSubjectId = e.target.value;
+                  onChange={(nextSubjectId) => {
                     setSubjectId(nextSubjectId);
                     const matchingLevels = nextSubjectId
                       ? levels.filter((lvl) => levelOffersSubject(lvl, nextSubjectId))
@@ -538,18 +539,13 @@ function AttendanceReportContent() {
                     setLevelId(matchingLevels[0]?.id ?? '');
                     setLessonPage(1);
                   }}
-                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-                >
-                  {subjects.length === 0 ? (
-                    <option value="">كل المواد</option>
-                  ) : (
-                    subjects.map((subj) => (
-                      <option key={subj.id} value={subj.id}>
-                        {subj.name}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  placeholder="كل المواد"
+                  ariaLabel="تصفية الحضور اليومي حسب المادة"
+                  options={[
+                    { value: '', label: 'كل المواد' },
+                    ...subjects.map((subject) => ({ value: subject.id, label: subject.name })),
+                  ]}
+                />
               </div>
 
               <div className="min-w-0">
@@ -557,20 +553,16 @@ function AttendanceReportContent() {
                   <Layers className="w-4 h-4 text-blue-600" />
                   <span>المستوى الدراسي:</span>
                 </label>
-                <select
+                <CustomSelect
                   value={levelId}
-                  onChange={(e) => {
-                    setLevelId(e.target.value);
+                  onChange={(nextLevelId) => {
+                    setLevelId(nextLevelId);
                     setLessonPage(1);
                   }}
-                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-                >
-                  {availableLevels.map((lvl) => (
-                    <option key={lvl.id} value={lvl.id}>
-                      {lvl.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="اختار المستوى"
+                  ariaLabel="تصفية الحضور اليومي حسب المستوى"
+                  options={availableLevels.map((level) => ({ value: level.id, label: level.name }))}
+                />
               </div>
             </div>
 
@@ -596,19 +588,19 @@ function AttendanceReportContent() {
                     </button>
                   )}
                 </div>
-                <select
+                <CustomSelect
                   value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value as DailyAttendanceStatusFilter);
+                  onChange={(nextStatus) => {
+                    setStatusFilter(nextStatus as DailyAttendanceStatusFilter);
                     setLessonPage(1);
                   }}
                   aria-label="تصفية حسب حالة الحضور"
-                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="ALL">الكل</option>
-                  <option value="PRESENT">حاضر</option>
-                  <option value="ABSENT">غائب</option>
-                </select>
+                  options={[
+                    { value: 'ALL', label: 'الكل' },
+                    { value: 'PRESENT', label: 'حاضر' },
+                    { value: 'ABSENT', label: 'غائب' },
+                  ]}
+                />
               </div>
 
               <div className="min-w-0">
@@ -616,36 +608,31 @@ function AttendanceReportContent() {
                   <CreditCard className="w-4 h-4 text-blue-600" />
                   <span>طريقة الدفع:</span>
                 </label>
-                <select
+                <CustomSelect
                   value={paymentMethodFilter}
-                  onChange={(e) => {
+                  onChange={(nextMethod) => {
                     setPaymentMethodFilter(
-                      e.target.value as DailyAttendancePaymentMethodFilter
+                      nextMethod as DailyAttendancePaymentMethodFilter
                     );
                     setLessonPage(1);
                   }}
                   aria-label="تصفية حسب طريقة الدفع"
-                  className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="ALL">الكل</option>
-                  <option value="SUBSCRIPTION">شهري</option>
-                  <option value="PER_LESSON">حصة</option>
-                </select>
+                  options={[
+                    { value: 'ALL', label: 'الكل' },
+                    { value: 'SUBSCRIPTION', label: 'شهري' },
+                    { value: 'PER_LESSON', label: 'حصة' },
+                  ]}
+                />
               </div>
 
-              <div className="min-w-0 flex items-center justify-between gap-2 p-3 bg-blue-50 border border-blue-100 rounded-xl">
+              <div className="min-w-0 rounded-xl border border-blue-100 bg-blue-50 p-3">
                 <div className="min-w-0">
                   <span className="text-xs text-blue-800 font-bold">تسلسل الحصة:</span>
-                  <div className="text-sm font-extrabold text-blue-900 mt-0.5 truncate">
+                  <div className="mt-0.5 break-words text-sm font-extrabold text-blue-900">
                     {lessonReportData?.lessonNumber
                       ? `حصة رقم ${formatNumber(lessonReportData.lessonNumber)}`
-                      : 'لا توجد حصة مسجلة'}
+                      : 'لا توجد حصة'}
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono text-xs text-blue-600 font-bold bg-white px-2 py-1 rounded-md border border-blue-200">
-                    {date.slice(0, 7)}
-                  </span>
                 </div>
               </div>
             </div>
@@ -653,32 +640,40 @@ function AttendanceReportContent() {
 
           {/* KPIs */}
           <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4">
-            <div className="min-w-0 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-5">
               <div className="min-w-0">
-                <span className="text-xs text-gray-500 font-medium block truncate">
+                <span className="block text-[11px] font-medium leading-4 text-gray-500 sm:text-xs">
                   عدد الحضور الفعلي
                 </span>
-                <div className="mt-1 text-2xl font-black text-emerald-600 font-mono">
-                  {formatNumber(lessonSummary.presentCount)}{' '}
-                  <span className="text-xs text-gray-500 font-normal">طالب</span>
-                </div>
+                {isLoading ? (
+                  <SkeletonBlock className="mt-2 h-7 w-20 max-w-full sm:h-8" />
+                ) : (
+                  <div className="mt-1 text-xl font-black text-emerald-600 font-mono sm:text-2xl">
+                    {formatNumber(lessonSummary.presentCount)}{' '}
+                    <span className="text-[11px] text-gray-500 font-normal sm:text-xs">طالب</span>
+                  </div>
+                )}
               </div>
-              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl shrink-0">
+              <div className="hidden shrink-0 rounded-2xl bg-emerald-50 p-3 text-emerald-600 sm:block">
                 <CheckCircle className="w-6 h-6" />
               </div>
             </div>
 
-            <div className="min-w-0 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-5">
               <div className="min-w-0">
-                <span className="text-xs text-gray-500 font-medium block truncate">
-                  طلاب مسجلين ولم يتم حضورهم
+                <span className="block text-[11px] font-medium leading-4 text-gray-500 sm:text-xs">
+                  طلاب مسجلين في المادة بدون حضور
                 </span>
-                <div className="mt-1 text-2xl font-black text-amber-600 font-mono">
-                  {formatNumber(lessonSummary.absentCount)}{' '}
-                  <span className="text-xs text-gray-500 font-normal">طالب</span>
-                </div>
+                {isLoading ? (
+                  <SkeletonBlock className="mt-2 h-7 w-20 max-w-full sm:h-8" />
+                ) : (
+                  <div className="mt-1 text-xl font-black text-amber-600 font-mono sm:text-2xl">
+                    {formatNumber(lessonSummary.absentCount)}{' '}
+                    <span className="text-[11px] text-gray-500 font-normal sm:text-xs">طالب</span>
+                  </div>
+                )}
               </div>
-              <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl shrink-0">
+              <div className="hidden shrink-0 rounded-2xl bg-amber-50 p-3 text-amber-600 sm:block">
                 <HelpCircle className="w-6 h-6" />
               </div>
             </div>
@@ -846,16 +841,16 @@ function AttendanceReportContent() {
                   </span>
                   <label className="flex items-center gap-2">
                     <span>لكل صفحة:</span>
-                    <select
-                      value={lessonPageSize}
-                      onChange={(event) => {
-                        setLessonPageSize(Number(event.target.value));
+                    <CustomSelect
+                      value={String(lessonPageSize)}
+                      onChange={(nextPageSize) => {
+                        setLessonPageSize(Number(nextPageSize));
                         setLessonPage(1);
                       }}
-                      className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
-                    >
-                      <option value={20}>20</option>
-                    </select>
+                      ariaLabel="عدد الصفوف في الصفحة"
+                      className="w-20"
+                      options={[{ value: '20', label: '20' }]}
+                    />
                   </label>
                 </div>
 
@@ -1038,31 +1033,31 @@ function AttendanceReportContent() {
                     </label>
                     <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-gray-600 sm:flex-row sm:items-center">
                       <span>المادة</span>
-                      <select
+                      <CustomSelect
                         value={studentReportSubjectId}
-                        onChange={(event) => {
-                          const subjectId = event.target.value;
-                          setStudentReportSubjectId(subjectId);
+                        onChange={(nextSubjectId) => {
+                          setStudentReportSubjectId(nextSubjectId);
                           setStudentReportPage(1);
                           if (selectedStudent) {
                             fetchStudentReport(selectedStudent.id, {
                               month: studentReportMonth,
                               page: 1,
                               pageSize: studentReportPageSize,
-                              subjectId,
+                              subjectId: nextSubjectId,
                             });
                           }
                         }}
-                        className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-200 bg-white px-2 text-xs sm:w-auto sm:max-w-48"
                         aria-label="تصفية تقرير الحضور حسب المادة"
-                      >
-                        <option value="">كل المواد</option>
-                        {reportSubjectOptions.map((subject) => (
-                          <option key={subject.subjectId} value={subject.subjectId}>
-                            {subject.subjectName}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="كل المواد"
+                        className="sm:w-48"
+                        options={[
+                          { value: '', label: 'كل المواد' },
+                          ...reportSubjectOptions.map((subject) => ({
+                            value: subject.subjectId,
+                            label: subject.subjectName,
+                          })),
+                        ]}
+                      />
                     </label>
                     <span className="text-xs text-gray-500">
                       {studentReportTotal} حصة
@@ -1194,10 +1189,10 @@ function AttendanceReportContent() {
                       </span>
                       <label className="flex items-center gap-2">
                         <span>لكل صفحة:</span>
-                        <select
-                          value={studentReportPageSize}
-                          onChange={(event) => {
-                            const pageSize = Number(event.target.value);
+                        <CustomSelect
+                          value={String(studentReportPageSize)}
+                          onChange={(nextPageSize) => {
+                            const pageSize = Number(nextPageSize);
                             setStudentReportPageSize(pageSize);
                             setStudentReportPage(1);
                             if (selectedStudent) {
@@ -1209,10 +1204,10 @@ function AttendanceReportContent() {
                               });
                             }
                           }}
-                          className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold"
-                        >
-                          <option value={20}>20</option>
-                        </select>
+                          ariaLabel="عدد الحصص في الصفحة"
+                          className="w-20"
+                          options={[{ value: '20', label: '20' }]}
+                        />
                       </label>
                     </div>
                     {studentReportTotalPages > 1 && (

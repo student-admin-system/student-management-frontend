@@ -10,6 +10,8 @@ import { formatEGP } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { CustomSelect } from '@/components/CustomSelect';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import { getArabicErrorMessage } from '@/lib/errors';
 import {
   Users,
@@ -71,6 +73,11 @@ function DebtorsReportContent() {
     loadStructure();
   }, []);
 
+  useEffect(() => {
+    setSelectedSubjectId(searchParams.get('subjectId') || '');
+    setSelectedLevelId(searchParams.get('levelId') || '');
+  }, [searchParams]);
+
   // Fetch debtors
   const fetchDebtors = useCallback(async () => {
     try {
@@ -128,8 +135,17 @@ function DebtorsReportContent() {
     }
   };
 
-  const activeSubject = subjects.find((s) => s.id === selectedSubjectId);
-  const availableLevels = activeSubject?.levels || [];
+  const activeSubject = subjects.find((subject) => subject.id === selectedSubjectId);
+  const availableLevels = (() => {
+    const levels = activeSubject?.levels
+      ? activeSubject.levels
+      : subjects.flatMap((subject) => subject.levels || []);
+    const uniqueLevels = new Map<string, Level>();
+    levels.forEach((level) => {
+      if (level.isActive) uniqueLevels.set(level.id, level);
+    });
+    return Array.from(uniqueLevels.values());
+  })();
 
   const handleExportCSV = () => {
     const headers = [
@@ -186,62 +202,63 @@ function DebtorsReportContent() {
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-gray-500 font-medium">عدد الطلاب المدينين</span>
-          <div className="mt-2 text-2xl font-extrabold text-gray-900 font-mono">
-            {total} <span className="text-xs text-gray-500 font-normal">طالب</span>
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-3 h-7 w-24" />
+          ) : (
+            <div className="mt-2 text-2xl font-extrabold text-gray-900 font-mono">
+              {total} <span className="text-xs text-gray-500 font-normal">طالب</span>
+            </div>
+          )}
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
           <span className="text-xs text-gray-500 font-medium">إجمالي المبالغ المتأخرة</span>
-          <div className="mt-2 break-words text-2xl font-extrabold text-rose-600 font-mono">
-            {formatEGP(totalOutstanding)}
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-3 h-7 w-32 max-w-full" />
+          ) : (
+            <div className="mt-2 break-words text-2xl font-extrabold text-rose-600 font-mono">
+              {formatEGP(totalOutstanding)}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
+      <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:grid-cols-2">
         <label className="min-w-0 text-xs font-bold text-gray-700">
           المادة
-          <select
+          <CustomSelect
             value={selectedSubjectId}
-            onChange={(e) => {
-              setSelectedSubjectId(e.target.value);
+            onChange={(nextSubjectId) => {
+              setSelectedSubjectId(nextSubjectId);
               setSelectedLevelId('');
               setPage(1);
             }}
-            className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold outline-hidden"
-          >
-            <option value="">جميع المواد</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            placeholder="جميع المواد"
+            ariaLabel="تصفية المدينين حسب المادة"
+            options={[
+              { value: '', label: 'جميع المواد' },
+              ...subjects.map((subject) => ({ value: subject.id, label: subject.name })),
+            ]}
+          />
         </label>
 
-        {/* Level Filter */}
-        {selectedSubjectId && (
-          <label className="min-w-0 text-xs font-bold text-gray-700">
-            المستوى
-            <select
-              value={selectedLevelId}
-              onChange={(e) => {
-                setSelectedLevelId(e.target.value);
-                setPage(1);
-              }}
-              className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold outline-hidden"
-            >
-              <option value="">جميع المستويات</option>
-              {availableLevels.map((lvl) => (
-                <option key={lvl.id} value={lvl.id}>
-                  {lvl.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <label className="min-w-0 text-xs font-bold text-gray-700">
+          المستوى
+          <CustomSelect
+            value={selectedLevelId}
+            onChange={(nextLevelId) => {
+              setSelectedLevelId(nextLevelId);
+              setPage(1);
+            }}
+            placeholder="جميع المستويات"
+            ariaLabel="تصفية المدينين حسب المستوى"
+            options={[
+              { value: '', label: 'جميع المستويات' },
+              ...availableLevels.map((level) => ({ value: level.id, label: level.name })),
+            ]}
+          />
+        </label>
       </div>
 
       {/* Debtors Table */}

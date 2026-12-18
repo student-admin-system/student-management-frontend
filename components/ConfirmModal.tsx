@@ -28,7 +28,7 @@ export function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs animate-in fade-in duration-200 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs animate-in fade-in duration-200 sm:p-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !isLoading) onCancel();
       }}

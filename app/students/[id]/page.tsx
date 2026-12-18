@@ -412,7 +412,6 @@ function StudentDetailContent() {
   const allCharges = student.charges || [];
   const activeCharges = allCharges.filter((charge) => charge.status !== 'VOIDED');
   const unpaidCharges = activeCharges.filter((charge) => charge.status === 'UNPAID');
-  const voidedCharges = allCharges.filter((charge) => charge.status === 'VOIDED');
   const billingStates = student.billingStates || [];
   const monthlyBillingStates = billingStates.filter((state) => state.month === billingMonth);
   const currentSubjects = student.currentSubjects || [];
@@ -568,7 +567,7 @@ function StudentDetailContent() {
           </div>
           <Link
             href={`/reports/statement?studentId=${student.id}`}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-rose-800"
           >
             <FileText className="h-4 w-4" />
             عرض كشف الحساب التفصيلي
@@ -695,7 +694,7 @@ function StudentDetailContent() {
             </div>
           </div>
 
-          <div className="space-y-3 p-3 sm:p-4">
+          <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 sm:p-4">
             {monthlyBillingStates.length === 0 ? (
               <p className="py-6 text-center text-sm text-gray-500">
                 مفيش طريقة محاسبة متسجلة للشهر ده.
@@ -713,11 +712,11 @@ function StudentDetailContent() {
               return (
                 <article
                   key={state.id}
-                  className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-gray-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4"
+                  className="grid min-w-0 grid-cols-1 gap-2 rounded-xl border border-gray-200 p-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
                   <div className="min-w-0">
-                    <h4 className="break-words font-bold text-gray-900">{subjectLabel}</h4>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <h4 className="break-words text-sm font-bold text-gray-900">{subjectLabel}</h4>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                         isSubscription
                           ? 'bg-emerald-100 text-emerald-800'
@@ -726,17 +725,12 @@ function StudentDetailContent() {
                         {isSubscription ? 'اشتراك شهري' : 'اشتراك بالحصة'}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-gray-500">
-                      {isSubscription
-                        ? 'رسوم شهرية ثابتة للمادة.'
-                        : 'رسوم حسب الحصص المسجلة.'}
-                    </p>
                   </div>
 
                   {canSwitchMethod && (
-                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                      <span className="w-full text-xs font-semibold text-gray-600 sm:w-auto">
-                        التبديل إلى:
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-2 py-1.5 sm:min-w-32 sm:flex-col sm:items-stretch sm:justify-center">
+                      <span className="text-[11px] font-semibold text-gray-600">
+                        حوّل طريقة المحاسبة
                       </span>
                       <button
                         type="button"
@@ -747,9 +741,9 @@ function StudentDetailContent() {
                           subjectName: subjectLabel,
                           method: isSubscription ? 'PER_LESSON' : 'SUBSCRIPTION',
                         })}
-                        className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50"
+                        className="min-h-9 shrink-0 rounded-lg border border-blue-200 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50"
                       >
-                        {isSubscription ? 'بالحصة' : 'شهري'}
+                        {isSubscription ? 'غيّر للحصة' : 'غيّر للشهر'}
                       </button>
                     </div>
                   )}
@@ -965,25 +959,6 @@ function StudentDetailContent() {
             </tbody>
           </table>
         </div>
-        {voidedCharges.length > 0 && (
-          <details className="mx-3 mb-3 rounded-xl border border-gray-200 bg-gray-50">
-            <summary className="min-h-11 cursor-pointer px-4 py-3 text-xs font-bold text-gray-600">
-              عرض الرسوم الملغاة ({voidedCharges.length})
-            </summary>
-            <div className="divide-y divide-gray-200 border-t border-gray-200 px-4">
-              {voidedCharges.map((charge) => (
-                <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
-                  <span className="font-semibold text-gray-600">
-                    {charge.month} · {charge.subjectName || charge.subject?.name || '-'} ·{' '}
-                    {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
-                  </span>
-                  <span className="font-mono font-bold text-gray-500">{formatEGP(charge.amount)}</span>
-                  <span className="rounded-full bg-gray-200 px-2 py-1 font-bold text-gray-600">ملغي</span>
-                </div>
-              ))}
-            </div>
-          </details>
-        )}
       </details>
 
       {/* Edit Modal (FR-STU-07) */}

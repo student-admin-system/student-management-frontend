@@ -9,9 +9,9 @@ import { formatEGP } from '@/lib/format';
 import { PaginatedResult } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { getArabicErrorMessage } from '@/lib/errors';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import {
   Banknote,
-  Calendar,
   Download,
   User,
   CreditCard,
@@ -162,7 +162,6 @@ export default function DailyCollectionsPage() {
         <label className="min-w-0 text-xs font-bold text-gray-700">
           تاريخ التحصيل
           <span className="relative mt-1 block">
-            <Calendar className="absolute right-3 top-3 h-4 w-4 text-blue-600" />
             <input
               type="date"
               value={date}
@@ -170,7 +169,7 @@ export default function DailyCollectionsPage() {
                 setDate(e.target.value);
                 setPage(1);
               }}
-              className="min-h-11 w-full max-w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-3 pr-9 text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+              className="min-h-11 w-full max-w-full rounded-xl border border-gray-200 bg-gray-50 py-2 px-3 text-sm font-bold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
             />
           </span>
         </label>
@@ -196,9 +195,13 @@ export default function DailyCollectionsPage() {
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
         <div className="min-w-0">
           <span className="text-xs font-bold text-emerald-800">إجمالي تحصيلات اليوم</span>
-          <div className="mt-1 break-words font-mono text-2xl font-black text-emerald-700">
-            {formatEGP(totalAmount)}
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-2 h-7 w-36 max-w-full" />
+          ) : (
+            <div className="mt-1 break-words font-mono text-2xl font-black text-emerald-700">
+              {formatEGP(totalAmount)}
+            </div>
+          )}
         </div>
         <div className="shrink-0 rounded-xl bg-white p-3 text-emerald-600">
           <Banknote className="h-5 w-5" />

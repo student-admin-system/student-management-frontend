@@ -7,6 +7,7 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import { Subject, Level, LevelOfferedSubject } from '@/lib/types';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { CustomSelect } from '@/components/CustomSelect';
 import {
   BookOpen,
   Plus,
@@ -574,23 +575,21 @@ export default function SubjectsPage() {
                               <Link2 className="h-3.5 w-3.5 text-purple-600" />
                               <span>ربط مادة أخرى:</span>
                             </label>
-                            <select
+                            <CustomSelect
                               value={offerSelections[level.id] || ''}
-                              onChange={(event) =>
+                              onChange={(nextSubjectId) =>
                                 setOfferSelections((current) => ({
                                   ...current,
-                                  [level.id]: event.target.value,
+                                  [level.id]: nextSubjectId,
                                 }))
                               }
-                              className="min-h-10 w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold"
-                            >
-                              <option value="">اختر المادة</option>
-                              {availableToAdd.map((subject) => (
-                                <option key={subject.id} value={subject.id}>
-                                  {subject.name}
-                                </option>
-                              ))}
-                            </select>
+                              placeholder="اختر المادة"
+                              ariaLabel={`ربط مادة بالمستوى ${level.name}`}
+                              options={[
+                                { value: '', label: 'اختر المادة' },
+                                ...availableToAdd.map((subject) => ({ value: subject.id, label: subject.name })),
+                              ]}
+                            />
                             <button
                               type="button"
                               onClick={() => handleAddLevelSubject(level.id)}

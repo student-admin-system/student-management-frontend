@@ -17,6 +17,7 @@ import { formatEGP, formatNumber } from '@/lib/format';
 import { downloadCSV } from '@/lib/csv';
 import { Alert } from '@/components/Alert';
 import { StudentRowsSkeleton } from '@/components/LoadingSkeleton';
+import { CustomSelect } from '@/components/CustomSelect';
 import {
   Search,
   UserPlus,
@@ -323,73 +324,75 @@ export default function StudentsPage() {
           {/* Subject Filter */}
           <div className="min-w-0">
             <label className="mb-1 block text-xs font-bold text-gray-600">المادة</label>
-            <select
+            <CustomSelect
               value={selectedSubjectId}
-              onChange={(e) => handleSubjectChange(e.target.value)}
-              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
-            >
-              <option value="">جميع المواد</option>
-              {subjects.map((subj) => (
-                <option key={subj.id} value={subj.id}>
-                  {subj.name}
-                </option>
-              ))}
-            </select>
+              onChange={handleSubjectChange}
+              placeholder="جميع المواد"
+              ariaLabel="تصفية الطلاب حسب المادة"
+              options={[
+                { value: '', label: 'جميع المواد' },
+                ...subjects.map((subject) => ({ value: subject.id, label: subject.name })),
+              ]}
+            />
           </div>
 
           {/* Educational Level Filter */}
           <div className="min-w-0">
             <label className="mb-1 block text-xs font-bold text-gray-600">المستوى</label>
-            <select
+            <CustomSelect
               value={selectedLevelId}
-              onChange={(e) => {
-                setSelectedLevelId(e.target.value);
+              onChange={(nextLevelId) => {
+                setSelectedLevelId(nextLevelId);
                 setPage(1);
               }}
-              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
-            >
-              <option value="">جميع المستويات</option>
-              {availableLevels.map((lvl) => (
-                <option key={lvl.id} value={lvl.id}>
-                  {!selectedSubjectId && lvl.subject?.name ? `${lvl.subject.name} - ` : ''}
-                  {lvl.name}
-                </option>
-              ))}
-            </select>
+              placeholder="جميع المستويات"
+              ariaLabel="تصفية الطلاب حسب المستوى"
+              options={[
+                { value: '', label: 'جميع المستويات' },
+                ...availableLevels.map((level) => ({
+                  value: level.id,
+                  label: !selectedSubjectId && level.subject?.name
+                    ? `${level.subject.name} - ${level.name}`
+                    : level.name,
+                })),
+              ]}
+            />
           </div>
 
           {/* Status Filter */}
           <div className="min-w-0">
             <label className="mb-1 block text-xs font-bold text-gray-600">حالة الطالب</label>
-            <select
+            <CustomSelect
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as 'ALL' | StudentStatus);
+              onChange={(nextStatus) => {
+                setStatusFilter(nextStatus as 'ALL' | StudentStatus);
                 setPage(1);
               }}
-              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
-            >
-              <option value="ALL">كل الطلاب</option>
-              <option value="ACTIVE">نشطين</option>
-              <option value="INACTIVE">غير نشطين</option>
-            </select>
+              ariaLabel="تصفية الطلاب حسب الحالة"
+              options={[
+                { value: 'ALL', label: 'كل الطلاب' },
+                { value: 'ACTIVE', label: 'نشطين' },
+                { value: 'INACTIVE', label: 'غير نشطين' },
+              ]}
+            />
           </div>
 
           {/* Debt / Balance Filter */}
           <div className="min-w-0">
             <label className="mb-1 block text-xs font-bold text-gray-600">السداد</label>
-            <select
+            <CustomSelect
               value={debtFilter}
-              onChange={(e) => {
-                setDebtFilter(e.target.value as 'ALL' | 'DEBT' | 'CLEAR');
+              onChange={(nextDebtFilter) => {
+                setDebtFilter(nextDebtFilter as 'ALL' | 'DEBT' | 'CLEAR');
                 setPage(1);
               }}
-              className="min-h-11 w-full max-w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all"
-            >
-              <option value="ALL">كل الطلاب</option>
-              <option value="DEBT">عليهم مبلغ مستحق</option>
-              <option value="CLEAR">مسددين</option>
-            </select>
+              ariaLabel="تصفية الطلاب حسب السداد"
+              options={[
+                { value: 'ALL', label: 'كل الطلاب' },
+                { value: 'DEBT', label: 'عليهم مبلغ مستحق' },
+                { value: 'CLEAR', label: 'مسددين' },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -657,19 +660,21 @@ export default function StudentsPage() {
 
               <label className="flex items-center gap-1">
                 <span>في الصفحة</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
+                <CustomSelect
+                  value={String(pageSize)}
+                  onChange={(nextPageSize) => {
+                    setPageSize(Number(nextPageSize));
                     setPage(1);
                   }}
-                  className="bg-white border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-hidden"
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
+                  ariaLabel="عدد الطلاب في الصفحة"
+                  className="w-20"
+                  options={[
+                    { value: '10', label: '10' },
+                    { value: '20', label: '20' },
+                    { value: '50', label: '50' },
+                    { value: '100', label: '100' },
+                  ]}
+                />
               </label>
             </div>
 

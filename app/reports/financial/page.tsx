@@ -8,6 +8,7 @@ import { downloadCSV } from '@/lib/csv';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { getArabicErrorMessage } from '@/lib/errors';
+import { SkeletonBlock } from '@/components/LoadingSkeleton';
 import {
   FileBarChart,
   Calendar,
@@ -180,16 +181,24 @@ export default function FinancialSummaryPage() {
       <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-5">
           <span className="text-xs font-medium text-gray-500">المطلوب</span>
-          <div className="mt-2 break-words text-xl font-extrabold text-gray-900 font-mono sm:text-2xl">
-            {formatEGP(totalCharged)}
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-3 h-7 w-28 max-w-full" />
+          ) : (
+            <div className="mt-2 break-words text-xl font-extrabold text-gray-900 font-mono sm:text-2xl">
+              {formatEGP(totalCharged)}
+            </div>
+          )}
         </div>
 
         <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:p-5">
           <span className="text-xs font-medium text-emerald-700">المدفوع</span>
-          <div className="mt-2 break-words text-xl font-extrabold text-emerald-600 font-mono sm:text-2xl">
-            {formatEGP(totalCollected)}
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-3 h-7 w-28 max-w-full" />
+          ) : (
+            <div className="mt-2 break-words text-xl font-extrabold text-emerald-600 font-mono sm:text-2xl">
+              {formatEGP(totalCollected)}
+            </div>
+          )}
         </div>
 
         <Link
@@ -200,9 +209,13 @@ export default function FinancialSummaryPage() {
             المعفى
             <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
           </span>
-          <div className="mt-2 break-words text-xl font-extrabold text-purple-600 font-mono sm:text-2xl">
-            {formatEGP(totalWaived)}
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-3 h-7 w-28 max-w-full" />
+          ) : (
+            <div className="mt-2 break-words text-xl font-extrabold text-purple-600 font-mono sm:text-2xl">
+              {formatEGP(totalWaived)}
+            </div>
+          )}
         </Link>
         <Link
           href="/reports/debtors"
@@ -212,9 +225,13 @@ export default function FinancialSummaryPage() {
             المتبقي
             <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
           </span>
-          <div className="mt-2 break-words text-xl font-extrabold text-rose-600 font-mono sm:text-2xl">
-            {formatEGP(totalOutstanding)}
-          </div>
+          {isLoading ? (
+            <SkeletonBlock className="mt-3 h-7 w-28 max-w-full" />
+          ) : (
+            <div className="mt-2 break-words text-xl font-extrabold text-rose-600 font-mono sm:text-2xl">
+              {formatEGP(totalOutstanding)}
+            </div>
+          )}
         </Link>
       </div>
 
@@ -222,7 +239,20 @@ export default function FinancialSummaryPage() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
         <div className="md:hidden p-3 space-y-3">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-gray-500">بنحمّل الملخص المالي...</p>
+            Array.from({ length: 3 }, (_, index) => (
+              <div key={index} className="space-y-3 rounded-xl border border-gray-200 p-3" role="status" aria-label="بنحمّل تفاصيل المواد...">
+                <SkeletonBlock className="h-4 w-2/3" />
+                <SkeletonBlock className="h-3 w-1/3" />
+                <div className="grid grid-cols-2 gap-2">
+                  {Array.from({ length: 4 }, (_, cell) => (
+                    <div key={cell} className="rounded-lg bg-gray-50 p-2">
+                      <SkeletonBlock className="h-3 w-16" />
+                      <SkeletonBlock className="mt-2 h-4 w-24 max-w-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
           ) : total === 0 ? (
             <p className="py-8 text-center text-sm text-gray-400">
               مفيش بيانات مالية لشهر {month}.
@@ -306,8 +336,16 @@ export default function FinancialSummaryPage() {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-400">
-                    بنحمّل الملخص المالي...
+                  <td colSpan={6} className="p-4">
+                    <div className="space-y-4" role="status" aria-label="بنحمّل تفاصيل المواد...">
+                      {Array.from({ length: 5 }, (_, index) => (
+                        <div key={index} className="grid grid-cols-6 gap-4">
+                          {Array.from({ length: 6 }, (_, cell) => (
+                            <SkeletonBlock key={cell} className="h-4 w-full" />
+                          ))}
+                        </div>
+                      ))}
+                    </div>
                   </td>
                 </tr>
               ) : total === 0 ? (

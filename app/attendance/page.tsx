@@ -10,6 +10,7 @@ import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { SkeletonBlock } from '@/components/LoadingSkeleton';
+import { CustomSelect } from '@/components/CustomSelect';
 import {
   CalendarCheck,
   Search,
@@ -490,17 +491,17 @@ export default function AttendancePage() {
             <Layers className="w-4 h-4 text-blue-600" />
             <span>المستوى الدراسي</span>
           </label>
-          <select
+          <CustomSelect
             value={levelId}
-            onChange={(e) => handleLevelChange(e.target.value)}
+            onChange={handleLevelChange}
             disabled={isLoadingStructure}
-            className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="">اختار المستوى</option>
-            {availableLevels.map((level) => (
-              <option key={level.id} value={level.id}>{level.name}</option>
-            ))}
-          </select>
+            placeholder="اختار المستوى"
+            ariaLabel="اختار المستوى الدراسي"
+            options={[
+              { value: '', label: 'اختار المستوى' },
+              ...availableLevels.map((level) => ({ value: level.id, label: level.name })),
+            ]}
+          />
         </div>
 
         {/* Subject */}
@@ -509,17 +510,17 @@ export default function AttendancePage() {
             <BookOpen className="w-4 h-4 text-blue-600" />
             <span>المادة الدراسية</span>
           </label>
-          <select
+          <CustomSelect
             value={subjectId}
-            onChange={(e) => handleSubjectChange(e.target.value)}
+            onChange={handleSubjectChange}
             disabled={isLoadingStructure || !levelId || availableSubjects.length === 0}
-            className="min-h-11 w-full max-w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-blue-600 outline-hidden transition-all disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="">{levelId ? 'اختار المادة' : 'اختار المستوى الأول'}</option>
-            {availableSubjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>{subject.name}</option>
-            ))}
-          </select>
+            placeholder={levelId ? 'اختار المادة' : 'اختار المستوى الأول'}
+            ariaLabel="اختار المادة الدراسية"
+            options={[
+              { value: '', label: levelId ? 'اختار المادة' : 'اختار المستوى الأول' },
+              ...availableSubjects.map((subject) => ({ value: subject.id, label: subject.name })),
+            ]}
+          />
         </div>
 
         {/* Lesson Summary Card */}

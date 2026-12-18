@@ -7,6 +7,7 @@ import { getArabicErrorMessage } from '@/lib/errors';
 import { Level, Fee } from '@/lib/types';
 import { formatEGP } from '@/lib/format';
 import { Alert } from '@/components/Alert';
+import { CustomSelect } from '@/components/CustomSelect';
 import {
   DollarSign,
   Layers,
@@ -182,17 +183,13 @@ export default function FeesPage() {
             <Layers className="h-4 w-4 shrink-0 text-blue-600" />
             المستوى
           </span>
-          <select
+          <CustomSelect
             value={selectedLevelId}
-            onChange={(e) => handleLevelChange(e.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 sm:px-3"
-          >
-            {levels.map((lvl) => (
-              <option key={lvl.id} value={lvl.id}>
-                {lvl.name}
-              </option>
-            ))}
-          </select>
+            onChange={handleLevelChange}
+            placeholder="اختار المستوى"
+            ariaLabel="اختار المستوى للرسوم"
+            options={levels.map((level) => ({ value: level.id, label: level.name }))}
+          />
         </label>
 
         <label className="min-w-0 text-xs font-bold text-gray-800">
@@ -200,22 +197,14 @@ export default function FeesPage() {
             <BookOpen className="h-4 w-4 shrink-0 text-purple-600" />
             المادة
           </span>
-          <select
+          <CustomSelect
             value={selectedSubjectId}
-            onChange={(e) => setSelectedSubjectId(e.target.value)}
+            onChange={setSelectedSubjectId}
             disabled={offeredSubjects.length === 0}
-            className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm font-semibold outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 disabled:opacity-60 sm:px-3"
-          >
-            {offeredSubjects.length === 0 ? (
-              <option value="">لا توجد مواد في هذا المستوى</option>
-            ) : (
-              offeredSubjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))
-            )}
-          </select>
+            placeholder="لا توجد مواد في هذا المستوى"
+            ariaLabel="اختار المادة للرسوم"
+            options={offeredSubjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+          />
         </label>
       </div>
 
