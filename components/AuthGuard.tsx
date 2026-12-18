@@ -12,7 +12,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const isPublicRoute = pathname === '/login' || pathname === '/parent' || pathname.startsWith('/parent/');
+  const isPublicRoute =
+    pathname === '/login' ||
+    pathname === '/landing' ||
+    pathname === '/demo' ||
+    pathname === '/parent' ||
+    pathname.startsWith('/parent/');
   const isPlatformRoute = pathname.startsWith('/super-admin');
 
   useEffect(() => {

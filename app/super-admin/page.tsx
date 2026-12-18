@@ -1,8 +1,9 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePlatformAuth } from '@/lib/platform-auth';
 import { SkeletonBlock } from '@/components/LoadingSkeleton';
+import { LayoutDashboard } from 'lucide-react';
 
 type User = { id: string; name: string; username: string; role: string; isActive: boolean; createdAt: string };
 type Tenant = { id: string; name: string; slug: string; isActive: boolean; createdAt: string; owner: User | null; staffCount: number; activeStudentCount: number; totalStudentCount: number };
@@ -19,6 +20,7 @@ export default function SuperAdminDashboard() {
   const [modal, setModal] = useState<'create'|'edit'|'delete'|'owner'|'profile'|null>(null); const [selected, setSelected] = useState<Tenant|null>(null); const [inspection, setInspection] = useState<any>(null); const [created, setCreated] = useState<any>(null);
   const [name, setName] = useState(''); const [slug, setSlug] = useState(''); const [slugTouched, setSlugTouched] = useState(false); const [username, setUsername] = useState(''); const [password, setPassword] = useState(''); const [confirmation, setConfirmation] = useState('');
   const [profileName, setProfileName] = useState(''); const [profileUsername, setProfileUsername] = useState(''); const [profilePassword, setProfilePassword] = useState('');
+  const inspectionRef = useRef<HTMLElement | null>(null);
 
   const load = useCallback(async (nextPage = page) => {
     setBusy(true); setError('');
@@ -27,6 +29,9 @@ export default function SuperAdminDashboard() {
     finally { setBusy(false); }
   }, [request, search, status]);
   useEffect(() => { void load(1); }, [search, status]);
+  useEffect(() => {
+    if (inspection) inspectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [inspection]);
   const parentUrl = useMemo(() => typeof window === 'undefined' ? '' : `${window.location.origin}/parent/${encodeURIComponent(slug)}`, [slug]);
 
   function startCreate() { setName(''); setSlug(''); setSlugTouched(false); setUsername(''); setPassword(''); setCreated(null); setModal('create'); }
@@ -55,15 +60,15 @@ export default function SuperAdminDashboard() {
   }
 
   return <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5 overflow-x-hidden px-3 py-4 sm:space-y-6 sm:px-6 sm:py-7">
-    <header className="flex min-w-0 flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <header className="flex min-w-0 flex-col gap-4 rounded-3xl bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-700 p-4 text-white shadow-lg shadow-blue-500/10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div className="min-w-0">
-        <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">إدارة المنصة</span>
-        <h1 className="mt-3 text-2xl font-extrabold text-gray-950 sm:text-3xl">لوحة مدير المنصة</h1>
-        <p className="mt-1 text-sm leading-6 text-gray-600">أهلاً {user?.name}، من هنا تتابع حسابات الجهات التعليمية.</p>
+        <span className="inline-flex rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-blue-50">إدارة المنصة</span>
+        <h1 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">لوحة مدير المنصة</h1>
+        <p className="mt-1 text-sm leading-6 text-blue-100">أهلاً يا {user?.name}، من هنا تتابع حسابات الجهات التعليمية.</p>
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex">
-        <button onClick={startProfile} className={`${buttonClass} min-w-0 border border-gray-200 bg-white text-gray-700 hover:bg-gray-50`}>إعدادات الحساب</button>
-        <button onClick={logout} className={`${buttonClass} min-w-0 bg-slate-800 text-white hover:bg-slate-900`}>خروج</button>
+        <button onClick={startProfile} className={`${buttonClass} min-w-0 border border-white/50 bg-white text-blue-800 hover:bg-blue-50`}>إعدادات الحساب</button>
+        <button onClick={logout} className={`${buttonClass} min-w-0 border border-white/25 bg-blue-950/20 text-white hover:bg-blue-950/35`}>خروج</button>
       </div>
     </header>
     {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}<button className="mr-3 min-h-10 rounded-lg px-2 font-bold hover:bg-rose-100" onClick={()=>setError('')}>إغلاق</button></div>}
@@ -97,7 +102,7 @@ export default function SuperAdminDashboard() {
               <td className="px-4 py-4 font-mono tabular-nums">{t.totalStudentCount}</td>
               <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${t.isActive?'bg-emerald-50 text-emerald-700':'bg-gray-100 text-gray-700'}`}>{t.isActive?'نشطة':'متوقفة'}</span></td>
               <td className="px-4 py-4"><div className="flex min-w-64 flex-wrap gap-1.5">
-                <button className="min-h-10 rounded-lg px-2 py-1.5 font-semibold text-blue-700 transition hover:bg-blue-50" onClick={()=>void inspect(t)}>عرض</button>
+                <button className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-1.5 font-semibold text-blue-700 transition hover:bg-blue-50" onClick={()=>void inspect(t)}><LayoutDashboard className="h-4 w-4" />دخول للداش بورد</button>
                 <button className="min-h-10 rounded-lg px-2 py-1.5 font-semibold text-gray-700 transition hover:bg-gray-100" onClick={()=>startEdit(t)}>تعديل</button>
                 <button className="min-h-10 rounded-lg px-2 py-1.5 font-semibold text-gray-700 transition hover:bg-gray-100" onClick={()=>startOwner(t)}>بيانات المالك</button>
                 <button className={`min-h-10 rounded-lg px-2 py-1.5 font-semibold transition hover:bg-gray-100 ${t.isActive?'text-amber-700':'text-emerald-700'}`} onClick={()=>void toggleActive(t)}>{t.isActive?'إيقاف':'تفعيل'}</button>
@@ -127,7 +132,7 @@ export default function SuperAdminDashboard() {
           </div>
           <div className="flex min-w-0 items-center justify-between gap-2 text-sm"><span className="shrink-0 text-gray-500">المالك</span><span className="min-w-0 break-all text-left font-semibold text-gray-800">{t.owner?.name||'—'}{t.owner?.username&&<span className="block text-xs font-normal text-gray-500">{t.owner.username}{t.owner.isActive?'':' (غير نشط)'}</span>}</span></div>
           <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
-            <button className="min-h-11 rounded-xl border border-blue-100 bg-blue-50 px-2 text-sm font-bold text-blue-800 transition hover:bg-blue-100" onClick={()=>void inspect(t)}>عرض التفاصيل</button>
+            <button className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-blue-100 bg-blue-50 px-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100" onClick={()=>void inspect(t)}><LayoutDashboard className="h-4 w-4 shrink-0" /><span>دخول للداش بورد</span></button>
             <button className="min-h-11 rounded-xl border border-gray-200 bg-white px-2 text-sm font-bold text-gray-700 transition hover:bg-gray-50" onClick={()=>startEdit(t)}>تعديل الجهة</button>
             <button className="min-h-11 rounded-xl border border-gray-200 bg-white px-2 text-sm font-bold text-gray-700 transition hover:bg-gray-50" onClick={()=>startOwner(t)}>بيانات المالك</button>
             <button className={`min-h-11 rounded-xl border px-2 text-sm font-bold transition ${t.isActive?'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100':'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'}`} onClick={()=>void toggleActive(t)}>{t.isActive?'إيقاف الجهة':'تفعيل الجهة'}</button>
@@ -148,11 +153,17 @@ export default function SuperAdminDashboard() {
     </nav>
 
     {inspection && (
-      <section className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
+      <section ref={inspectionRef} className="min-w-0 scroll-mt-20 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="break-words text-xl font-extrabold text-gray-900">تفاصيل: {inspection.name}</h2>
-            <p className="mt-1 text-sm text-gray-500">بيانات للعرض فقط — مفيش دخول أو انتحال لهوية المعلم.</p>
+            <h2 className="break-words text-xl font-extrabold text-gray-900">لوحة الجهة: {inspection.name}</h2>
+            <p className="mt-1 text-sm text-gray-500">عرض إداري للقراءة فقط؛ مش بنفتح جلسة المعلم أو نغيّر بيانات الجهة.</p>
+          </div>
+          <div className="grid min-w-0 grid-cols-1 gap-2 rounded-xl bg-gray-50 p-3 sm:grid-cols-2">
+            <p className="min-w-0 text-sm text-gray-600">الرابط المختصر: <bdi dir="ltr" className="break-all font-mono font-semibold text-gray-900">{inspection.slug}</bdi></p>
+            <p className="text-sm text-gray-600">الحالة: <span className={`font-bold ${inspection.isActive?'text-emerald-700':'text-gray-700'}`}>{inspection.isActive?'نشطة':'متوقفة'}</span></p>
+            <p className="min-w-0 break-words text-sm text-gray-600">المالك: <span className="font-semibold text-gray-900">{inspection.users?.find((u:User)=>u.role==='ADMIN')?.name||'—'}</span></p>
+            <p className="min-w-0 break-all text-sm text-gray-600">اسم المستخدم: <bdi dir="ltr" className="font-mono font-semibold text-gray-900">{inspection.users?.find((u:User)=>u.role==='ADMIN')?.username||'—'}</bdi></p>
           </div>
           <button onClick={()=>setInspection(null)} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-bold text-gray-600 hover:bg-gray-100">إغلاق ✕</button>
         </div>
