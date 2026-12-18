@@ -16,6 +16,7 @@ import {
   Banknote,
   DollarSign,
   AlertCircle,
+  ChevronLeft,
 } from 'lucide-react';
 
 interface SummaryItem {
@@ -193,18 +194,24 @@ export default function FinancialSummaryPage() {
 
         <Link
           href={`/reports/waived${month ? `?month=${encodeURIComponent(month)}` : ''}`}
-          className="block min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs transition-colors hover:border-purple-300 hover:bg-purple-50/40 sm:p-5"
+          className="group block min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs transition-all hover:border-purple-300 hover:bg-purple-50/40 hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 sm:p-5"
         >
-          <span className="text-xs font-medium text-purple-700">المعفى</span>
+          <span className="flex items-center justify-between gap-2 text-xs font-medium text-purple-700">
+            المعفى
+            <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+          </span>
           <div className="mt-2 break-words text-xl font-extrabold text-purple-600 font-mono sm:text-2xl">
             {formatEGP(totalWaived)}
           </div>
         </Link>
         <Link
           href="/reports/debtors"
-          className="block min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs transition-colors hover:border-rose-300 hover:bg-rose-50/40 sm:p-5"
+          className="group block min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs transition-all hover:border-rose-300 hover:bg-rose-50/40 hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 sm:p-5"
         >
-          <span className="text-xs font-medium text-rose-700">المتبقي</span>
+          <span className="flex items-center justify-between gap-2 text-xs font-medium text-rose-700">
+            المتبقي
+            <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+          </span>
           <div className="mt-2 break-words text-xl font-extrabold text-rose-600 font-mono sm:text-2xl">
             {formatEGP(totalOutstanding)}
           </div>
@@ -254,9 +261,12 @@ export default function FinancialSummaryPage() {
                     href={item.subjectId && item.levelId
                       ? `/reports/waived?month=${encodeURIComponent(month)}&subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
                       : `/reports/waived?month=${encodeURIComponent(month)}`}
-                    className="min-w-0 rounded-lg bg-purple-50 p-2 transition-colors hover:bg-purple-100"
+                    className="group min-w-0 rounded-lg bg-purple-50 p-2 transition-all hover:bg-purple-100 hover:-translate-y-0.5"
                   >
-                    <dt className="text-[11px] font-semibold text-purple-700">المعفى</dt>
+                    <dt className="flex items-center justify-between gap-1 text-[11px] font-semibold text-purple-700">
+                      المعفى
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    </dt>
                     <dd className="mt-1 break-words font-mono text-sm font-bold text-purple-700">
                       {formatEGP(item.waived)}
                     </dd>
@@ -265,9 +275,12 @@ export default function FinancialSummaryPage() {
                     href={item.subjectId && item.levelId
                       ? `/reports/debtors?subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
                       : '/reports/debtors'}
-                    className="min-w-0 rounded-lg bg-rose-50 p-2 transition-colors hover:bg-rose-100"
+                    className="group min-w-0 rounded-lg bg-rose-50 p-2 transition-all hover:bg-rose-100 hover:-translate-y-0.5"
                   >
-                    <dt className="text-[11px] font-semibold text-rose-700">المتبقي</dt>
+                    <dt className="flex items-center justify-between gap-1 text-[11px] font-semibold text-rose-700">
+                      المتبقي
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    </dt>
                     <dd className="mt-1 break-words font-mono text-sm font-bold text-rose-700">
                       {formatEGP(item.outstanding)}
                     </dd>
@@ -328,9 +341,10 @@ export default function FinancialSummaryPage() {
                         href={item.subjectId && item.levelId
                           ? `/reports/waived?month=${encodeURIComponent(month)}&subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
                           : `/reports/waived?month=${encodeURIComponent(month)}`}
-                        className="rounded px-1 hover:bg-purple-50 hover:underline"
+                        className="group inline-flex items-center gap-1 rounded px-1 hover:bg-purple-50 hover:underline"
                       >
                         {formatEGP(item.waived)}
+                        <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-purple-500" aria-hidden="true" />
                       </Link>
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-rose-600">
@@ -338,9 +352,10 @@ export default function FinancialSummaryPage() {
                         href={item.subjectId && item.levelId
                           ? `/reports/debtors?subjectId=${encodeURIComponent(item.subjectId)}&levelId=${encodeURIComponent(item.levelId)}`
                           : '/reports/debtors'}
-                        className="rounded px-1 hover:bg-rose-50 hover:underline"
+                        className="group inline-flex items-center gap-1 rounded px-1 hover:bg-rose-50 hover:underline"
                       >
                         {formatEGP(item.outstanding)}
+                        <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden="true" />
                       </Link>
                     </td>
                   </tr>

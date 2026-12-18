@@ -142,7 +142,7 @@ function StatementReportContent() {
 
   const allCharges = student?.charges || [];
   const activeCharges = allCharges.filter((charge) => charge.status !== 'VOIDED');
-  const voidedCharges = allCharges.filter((charge) => charge.status === 'VOIDED');
+  const activePayments = (student?.paymentGroups || []).filter((payment) => !payment.isVoided);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
@@ -410,25 +410,6 @@ function StatementReportContent() {
               </tbody>
             </table>
             </div>
-            {voidedCharges.length > 0 && (
-              <details className="rounded-xl border border-gray-200 bg-gray-50">
-                <summary className="min-h-11 cursor-pointer px-4 py-3 text-xs font-bold text-gray-600">
-                  عرض الرسوم الملغاة ({voidedCharges.length})
-                </summary>
-                <div className="divide-y divide-gray-200 border-t border-gray-200 px-4">
-                  {voidedCharges.map((charge) => (
-                    <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
-                      <span className="font-semibold text-gray-600">
-                        {charge.month} · {charge.subjectName || charge.subject?.name || '-'} ·{' '}
-                        {charge.type === 'SUBSCRIPTION' ? 'اشتراك شهري' : 'حصة منفردة'}
-                      </span>
-                      <span className="font-mono font-bold text-gray-500">{formatEGP(charge.amount)}</span>
-                      <span className="rounded-full bg-gray-200 px-2 py-1 font-bold text-gray-600">ملغي</span>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
             {chargePagination.total > 0 && (
               <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
                 <span className="text-xs text-gray-500">
@@ -450,9 +431,9 @@ function StatementReportContent() {
               <span>المدفوعات المسددة</span>
             </h3>
             <div className="space-y-2 md:hidden print:hidden">
-              {!student.paymentGroups || student.paymentGroups.length === 0 ? (
+              {activePayments.length === 0 ? (
                 <p className="py-4 text-center text-sm text-gray-500">مفيش دفعات متسجلة.</p>
-              ) : student.paymentGroups.map((payment) => (
+              ) : activePayments.map((payment) => (
                 <article key={payment.id} className="min-w-0 rounded-xl border border-gray-200 p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -461,10 +442,8 @@ function StatementReportContent() {
                     </div>
                     <strong className="shrink-0 font-mono text-sm text-emerald-700">{formatEGP(payment.totalAmount)}</strong>
                   </div>
-                  <span className={`mt-2 inline-flex rounded-full px-2 py-1 text-xs font-bold ${
-                    payment.isVoided ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-700'
-                  }`}>
-                    {payment.isVoided ? 'ملغاة' : 'مؤكدة'}
+                  <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                    مؤكد
                   </span>
                 </article>
               ))}
@@ -481,14 +460,14 @@ function StatementReportContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {!student.paymentGroups || student.paymentGroups.length === 0 ? (
+                {activePayments.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-4 text-center text-gray-400">
                       لا توجد مدفوعات مسجلة
                     </td>
                   </tr>
                 ) : (
-                  student.paymentGroups.map((p) => (
+                  activePayments.map((p) => (
                     <tr key={p.id}>
                       <td className="py-2 px-2 sm:px-3 font-mono font-semibold whitespace-nowrap">{p.receivedOn}</td>
                       <td className="py-2 px-2 sm:px-3 font-bold text-gray-700">{p.subject?.name || '-'}</td>
@@ -497,11 +476,7 @@ function StatementReportContent() {
                       </td>
                       <td className="py-2 px-2 sm:px-3 hidden sm:table-cell">{p.recordedBy?.name || p.user?.name || '-'}</td>
                       <td className="py-2 px-2 sm:px-3 font-bold whitespace-nowrap">
-                        {p.isVoided ? (
-                          <span className="text-gray-400 line-through">ملغاة</span>
-                        ) : (
-                          <span className="text-green-700">مؤكدة</span>
-                        )}
+                        <span className="text-green-700">مؤكد</span>
                       </td>
                     </tr>
                   ))

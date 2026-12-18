@@ -136,35 +136,29 @@ export function Navbar() {
 
   const mobileDrawer = mobileMenuOpen && typeof document !== 'undefined'
     ? createPortal(
-        <div className="fixed inset-x-0 top-16 bottom-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-[70] lg:hidden">
           <button
             type="button"
             aria-label="إغلاق القائمة"
             onClick={() => setMobileMenuOpen(false)}
-            className="absolute inset-0 h-full w-full cursor-pointer bg-slate-950/35 backdrop-blur-[1px]"
+            className="absolute inset-0 z-[60] h-full w-full cursor-pointer bg-slate-950/35 backdrop-blur-[1px]"
           />
           <div
             id="mobile-navigation-drawer"
             role="dialog"
             aria-modal="true"
             aria-label="القائمة الرئيسية"
-            className="absolute right-0 top-0 bottom-0 z-10 flex w-[min(88vw,24rem)] flex-col overflow-hidden border-l border-gray-200 bg-white shadow-2xl animate-in slide-in-from-right-4 duration-200"
+            className="absolute left-0 inset-y-0 z-[61] flex w-[min(88vw,24rem)] flex-col overflow-hidden border-r border-gray-200 bg-white shadow-2xl animate-in slide-in-from-left-4 duration-200"
           >
-            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-              <div>
-                <p className="text-sm font-extrabold text-gray-900">القائمة</p>
-                <p className="mt-0.5 text-xs text-gray-500">اختار الصفحة اللي محتاجها</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                aria-label="إغلاق القائمة"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute left-3 top-3 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              aria-label="إغلاق القائمة"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-16 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {user && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3">
                   <div className="flex items-center gap-3">
@@ -206,7 +200,7 @@ export function Navbar() {
                   </Link>
                   <Link href="/payments" aria-current={isActive('/payments') ? 'page' : undefined} className={navLinkClass('/payments')}>
                     <CreditCard className="h-4 w-4" />
-                    <span>الدفعات</span>
+                    <span>المدفوعات</span>
                   </Link>
                   <Link href="/exams" aria-current={isActive('/exams') ? 'page' : undefined} className={navLinkClass('/exams')}>
                     <ClipboardList className="h-4 w-4 text-amber-600" />

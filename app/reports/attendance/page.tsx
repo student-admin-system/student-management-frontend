@@ -62,7 +62,7 @@ function getPaymentMethodLabel(method: BillingMethod | null | undefined) {
 }
 
 function getAttendanceStatusLabel(status: DailyAttendanceReportRow['status']) {
-  return status === 'PRESENT' ? 'حاضر' : 'لم يُسجل حضوره';
+  return status === 'PRESENT' ? 'حاضر' : 'غائب';
 }
 
 function AttendanceReportContent() {
@@ -576,10 +576,26 @@ function AttendanceReportContent() {
 
             <div className="grid min-w-0 grid-cols-2 gap-3 pt-2 border-t border-gray-100 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 items-end">
               <div className="min-w-0">
-                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
-                  <Filter className="w-4 h-4 text-blue-600" />
-                  <span>حالة الحضور:</span>
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
+                    <Filter className="w-4 h-4 text-blue-600" />
+                    <span>حالة الحضور:</span>
+                  </label>
+                  {hasActiveLessonFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('ALL');
+                        setPaymentMethodFilter('ALL');
+                        setLessonPage(1);
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>إعادة ضبط</span>
+                    </button>
+                  )}
+                </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => {
@@ -591,7 +607,7 @@ function AttendanceReportContent() {
                 >
                   <option value="ALL">الكل</option>
                   <option value="PRESENT">حاضر</option>
-                  <option value="ABSENT">لم يُسجل حضوره</option>
+                  <option value="ABSENT">غائب</option>
                 </select>
               </div>
 
@@ -627,20 +643,6 @@ function AttendanceReportContent() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {hasActiveLessonFilters && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStatusFilter('ALL');
-                        setPaymentMethodFilter('ALL');
-                        setLessonPage(1);
-                      }}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-200 hover:bg-blue-100/60 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>إعادة ضبط</span>
-                    </button>
-                  )}
                   <span className="font-mono text-xs text-blue-600 font-bold bg-white px-2 py-1 rounded-md border border-blue-200">
                     {date.slice(0, 7)}
                   </span>
@@ -745,7 +747,7 @@ function AttendanceReportContent() {
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                               <HelpCircle className="w-3.5 h-3.5" />
-                              <span>لم يُسجل حضوره</span>
+                              <span>غائب</span>
                             </span>
                           )}
                         </td>
@@ -804,7 +806,7 @@ function AttendanceReportContent() {
                         </span>
                       ) : (
                         <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          لم يُسجل حضوره
+                          غائب
                         </span>
                       )}
                     </div>
@@ -892,7 +894,7 @@ function AttendanceReportContent() {
           {/* Student Search */}
           <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
             <label className="block text-sm font-bold text-gray-800">
-              اختر الطالب لعرض تقرير الحضور والغياب الشامل
+              اختار الطالب عشان تعرض تقرير الحضور والغياب
             </label>
             <div className="relative">
               <Search className="w-5 h-5 absolute right-4 top-3.5 text-gray-400" />
@@ -906,7 +908,7 @@ function AttendanceReportContent() {
                     setStudentSearchResults([]);
                   }
                 }}
-                placeholder="ابحث باسم الطالب أو رقمه..."
+                placeholder="دوّر باسم الطالب أو رقم الموبايل..."
                 className="min-h-11 w-full min-w-0 pr-12 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 transition-all font-medium"
               />
             </div>
@@ -922,9 +924,9 @@ function AttendanceReportContent() {
                     key={stu.id}
                     type="button"
                     onClick={() => handleSelectStudent(stu)}
-                    className="min-h-11 w-full min-w-0 text-right p-3 hover:bg-blue-50/50 flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer"
+                    className="min-h-14 w-full min-w-0 text-right p-3 hover:bg-blue-50/50 flex items-center gap-3 text-sm transition-colors cursor-pointer"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                       <span className="font-mono font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-lg text-xs">
                         <bdi dir="ltr">#{formatNumber(stu.studentNumber)}</bdi>
                       </span>
@@ -946,13 +948,13 @@ function AttendanceReportContent() {
           {studentReport && (
             <div className="space-y-6">
               {/* Student Header */}
-              <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-6 rounded-2xl shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
+              <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 sm:p-6 rounded-2xl shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono bg-white/20 px-2.5 py-0.5 rounded-lg text-xs">
                       <bdi dir="ltr">#{formatNumber(studentReport.student.studentNumber)}</bdi>
                     </span>
-                    <h2 className="text-xl font-bold">{studentReport.student.fullName}</h2>
+                    <h2 className="min-w-0 break-words text-xl font-bold">{studentReport.student.fullName}</h2>
                     {studentReport.student.deletedAt && (
                       <span className="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-bold">
                         محذوف من السجل النشط
@@ -964,7 +966,7 @@ function AttendanceReportContent() {
                   </p>
                 </div>
 
-                <div className="text-left sm:text-right">
+                <div className="w-full border-t border-white/15 pt-3 text-right sm:w-auto sm:border-0 sm:pt-0">
                   <span className="text-xs text-blue-300">نسبة الحضور في {studentReportMonth}</span>
                   <div className="text-2xl font-black font-mono text-emerald-400">
                     {monthlyStudentAttendanceSummary.totalHeld > 0
@@ -980,21 +982,21 @@ function AttendanceReportContent() {
 
               {/* Summary Cards */}
               <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
+                <div className="min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-gray-500 font-bold">إجمالي الحصص المنعقدة:</span>
                   <div className="mt-1 break-words text-xl font-black text-gray-900 font-mono sm:text-2xl">
                     {monthlyStudentAttendanceSummary.totalHeld} حصة
                   </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
+                <div className="min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-emerald-700 font-bold">عدد مرات الحضور:</span>
                   <div className="mt-1 break-words text-xl font-black text-emerald-600 font-mono sm:text-2xl">
                     {monthlyStudentAttendanceSummary.totalAttended} مرة
                   </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
+                <div className="min-w-0 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-xs">
                   <span className="text-xs text-rose-700 font-bold">عدد مرات الغياب:</span>
                   <div className="mt-1 break-words text-xl font-black text-rose-600 font-mono sm:text-2xl">
                     {monthlyStudentAttendanceSummary.totalAbsent} مرة

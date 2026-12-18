@@ -20,6 +20,7 @@ import {
   Check,
   Sparkles,
   Layers,
+  ChevronLeft,
 } from 'lucide-react';
 
 function PaymentsContent() {
@@ -405,6 +406,9 @@ function PaymentsContent() {
     }
   };
 
+  const activePaymentGroups =
+    selectedStudent?.paymentGroups?.filter((group) => !group.isVoided) ?? [];
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200 overflow-x-hidden">
       {/* Title */}
@@ -442,7 +446,7 @@ function PaymentsContent() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="ابحث لاختيار الطالب..."
+            placeholder="دوّر باسم الطالب أو رقم الموبايل..."
             className="w-full pr-12 pl-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-base outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600 transition-all font-medium"
           />
         </div>
@@ -459,20 +463,20 @@ function PaymentsContent() {
                 key={stu.id}
                 type="button"
                 onClick={() => handleSelectStudent(stu)}
-                className="w-full text-right p-3 hover:bg-blue-50/50 flex items-center justify-between text-sm transition-colors cursor-pointer"
+                className="w-full min-h-14 text-right p-3 hover:bg-blue-50/50 flex items-center gap-3 text-sm transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span className="font-mono font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-lg text-xs">
                     #{stu.studentNumber}
                   </span>
-                  <span className="font-bold text-gray-900">{stu.fullName}</span>
+                  <span className="min-w-0 flex-1 break-words text-right font-bold text-gray-900">{stu.fullName}</span>
                   {stu.combination && (
-                    <span className="text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                    <span className="shrink-0 max-w-[40%] truncate text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                       {stu.combination}
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-blue-600 font-bold">اختيار الطالب ←</span>
+                <ChevronLeft className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -931,18 +935,18 @@ function PaymentsContent() {
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-6">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <History className="w-5 h-5 text-gray-600" />
-                <span>سجل الدفعات</span>
+                <span>سجل المدفوعات</span>
               </h3>
               <span className="text-xs text-gray-500">
-                {selectedStudent.paymentGroups?.length || 0} دفعة
+                {activePaymentGroups.length} دفعة
               </span>
             </summary>
 
             <div className="space-y-3 border-t border-gray-100 p-4 md:hidden">
-              {!selectedStudent.paymentGroups?.length ? (
+              {activePaymentGroups.length === 0 ? (
                 <div className="py-5 text-center text-gray-500 text-sm">مفيش دفعات متسجلة قبل كده.</div>
               ) : (
-                selectedStudent.paymentGroups.map((group) => (
+                activePaymentGroups.map((group) => (
                   <div key={group.id} className="rounded-xl border border-gray-200 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-gray-700 text-sm">
@@ -955,13 +959,9 @@ function PaymentsContent() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                       <span>{group.recordedBy?.name || group.user?.name || '-'}</span>
-                      {group.isVoided ? (
-                        <span className="px-2 py-0.5 rounded-full font-bold bg-gray-100 text-gray-500 line-through">ملغاة</span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-700">مؤكدة</span>
-                      )}
+                      <span className="px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-700">مؤكدة</span>
                     </div>
-                    {isAdmin && !group.isVoided && (
+                    {isAdmin && (
                       <button
                         type="button"
                         onClick={() => setVoidPaymentGroupId(group.id)}
@@ -988,15 +988,14 @@ function PaymentsContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {!selectedStudent.paymentGroups ||
-                  selectedStudent.paymentGroups.length === 0 ? (
+                  {activePaymentGroups.length === 0 ? (
                     <tr>
                       <td colSpan={isAdmin ? 6 : 5} className="py-6 text-center text-gray-400 text-xs">
                         مفيش دفعات متسجلة قبل كده.
                       </td>
                     </tr>
                   ) : (
-                    selectedStudent.paymentGroups.map((group) => (
+                    activePaymentGroups.map((group) => (
                       <tr key={group.id} className="hover:bg-gray-50/50">
                         <td className="py-3 px-4 font-semibold text-gray-700">
                           {group.receivedOn}
@@ -1011,27 +1010,19 @@ function PaymentsContent() {
                           {group.recordedBy?.name || group.user?.name || '-'}
                         </td>
                         <td className="py-3 px-4">
-                          {group.isVoided ? (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-500 line-through">
-                              ملغاة
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
-                              مؤكدة
-                            </span>
-                          )}
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                            مؤكدة
+                          </span>
                         </td>
                         {isAdmin && (
                           <td className="py-3 px-4 text-center">
-                            {!group.isVoided && (
-                              <button
+                            <button
                                 type="button"
                                 onClick={() => setVoidPaymentGroupId(group.id)}
                                 className="text-xs text-red-600 hover:text-red-800 font-bold px-2.5 py-1 bg-red-50 rounded-lg hover:bg-red-100 transition-colors cursor-pointer"
                               >
                                 إلغاء الدفعة
-                              </button>
-                            )}
+                            </button>
                           </td>
                         )}
                       </tr>

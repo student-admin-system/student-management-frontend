@@ -14,6 +14,7 @@ import {
   Save,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 
 function getCairoDate() {
@@ -277,7 +278,7 @@ export default function ExamsPage() {
 
       {showCreateForm && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-4"
           onKeyDown={(event) => {
             if (event.key === 'Escape' && !isCreating) setShowCreateForm(false);
           }}
@@ -289,17 +290,17 @@ export default function ExamsPage() {
             className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 id="create-exam-title" className="flex items-center gap-2 font-bold text-gray-900">
-                <Plus className="h-5 w-5 text-blue-600" />
-                إنشاء امتحان
-              </h2>
+                <h2 id="create-exam-title" className="font-bold text-gray-900">
+                  بيانات الامتحان
+                </h2>
               <button
                 type="button"
                 disabled={isCreating}
                 onClick={() => setShowCreateForm(false)}
-                className="min-h-11 rounded-lg px-3 text-sm font-bold text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+                  aria-label="إغلاق"
               >
-                إغلاق
+                  <X className="h-5 w-5" />
               </button>
             </div>
             {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
