@@ -29,16 +29,16 @@ const steps = [
   },
   {
     number: '3',
-    title: 'سجّل الدرجات وتابع ولي الأمر',
+    title: 'سجّل الدرجات وتابع مستوى الطلاب',
     description:
-      'سجّل درجات الامتحانات لكل طالب وتابع مستواه أول بأول. ومن رابطه الخاص، ولي الأمر يقدر يشوف حضور ابنه وغيابه، نتائج امتحاناته، والمبلغ المتبقي عليه.',
+      'إنت بتسجّل درجات الامتحانات وتتابع مستوى كل طالب أول بأول، وولي الأمر من رابطه الخاص يقدر يشوف حضور ابنه وغيابه، نتائج امتحاناته، والمبلغ المتبقي عليه.',
   },
 ];
 
 const roles = [
   {
     icon: Users,
-    title: 'للمعلم وإدارة المركز',
+    title: 'للمدرس',
     description:
       'تابع الطلاب والمستويات والمواد، وسجّل الحضور والغياب، وارصد الامتحانات والدرجات. وشوف الدخل الشهري والتحصيلات والمبالغ المتبقية والمديونيات — كل ده من شاشة واحدة.',
   },
@@ -115,12 +115,12 @@ export default function LandingPage() {
         <div className="min-w-0 text-center lg:text-right">
           <p className="flex items-center justify-center gap-2 text-xs font-extrabold text-blue-700 lg:justify-start">
             <span className="h-0.5 w-6 rounded-full bg-blue-600" aria-hidden="true" />
-            للمعلمين والمراكز التعليمية والمساعدين
+            للمدرسين والمراكز التعليمية والمساعدين
           </p>
 
           <h1
             id="hero-title"
-            className="mt-4 text-4xl font-extrabold leading-[1.3] text-gray-900 sm:text-5xl lg:text-6xl"
+            className="mt-4 text-5xl font-extrabold leading-[1.3] text-gray-900 sm:text-6xl lg:text-7xl"
           >
             إدارة طلابك{' '}
             <span className="block text-blue-700">في مكان واحد</span>
@@ -147,10 +147,7 @@ export default function LandingPage() {
               className="inline-flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-emerald-600/30 bg-white px-4 py-3 text-sm font-bold text-emerald-800 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0">اطلب تفاصيل أو حساب تجريبي على واتساب</span>
-              <bdi dir="ltr" className="shrink-0 font-mono text-xs font-bold sm:text-sm">
-                {WHATSAPP_NUMBER}
-              </bdi>
+              <span className="min-w-0">اطلب حساب تجريبي على واتساب</span>
             </a>
           </div>
 
@@ -169,7 +166,7 @@ export default function LandingPage() {
         </div>
 
         <aside aria-label="معاينة مبسطة من داخل طلّابي" className="mx-auto w-full min-w-0 max-w-md lg:mx-0 lg:max-w-none">
-          <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-lg shadow-slate-900/10 sm:p-5">
+          <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-[0_18px_40px_-14px_rgba(15,23,42,0.24)] sm:p-5">
             <div className="flex min-w-0 items-start">
               <div className="min-w-0">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -297,7 +294,7 @@ export default function LandingPage() {
             إيه اللي يبقى واضح قدامك بعد كل حصة؟
           </h2>
           <p className="mt-3 text-sm leading-7 text-gray-600 sm:text-base">
-            نظام واحد يخدم المعلم وإدارة المركز والمساعدين وولي الأمر — وكل واحد يشوف اللي يخصه.
+            نظام واحد يخدم المدرس وإدارة المركز والمساعدين وولي الأمر — وكل واحد يشوف اللي يخصه.
           </p>
         </div>
 
@@ -360,10 +357,7 @@ export default function LandingPage() {
                 className="inline-flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-emerald-600/30 bg-white px-4 py-3 text-sm font-bold text-emerald-800 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">اطلب تفاصيل أو حساب تجريبي على واتساب</span>
-                <bdi dir="ltr" className="shrink-0 font-mono text-xs font-bold sm:text-sm">
-                  {WHATSAPP_NUMBER}
-                </bdi>
+                <span className="min-w-0">اطلب حساب تجريبي على واتساب</span>
               </a>
             </div>
 
